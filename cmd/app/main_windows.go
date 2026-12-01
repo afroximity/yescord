@@ -1,11 +1,11 @@
-// yescord.exe is the whole program: tray icon, service and setup helper.
+// The exe is the whole program: tray icon, service and setup helper.
 //
-//	yescord.exe                 tray icon (default)
-//	yescord.exe service         run as the Windows service (started by the SCM)
-//	yescord.exe install         create/update and start the service   (admin)
-//	yescord.exe stop            stop the service, engine and driver   (admin)
-//	yescord.exe migrate         remove Yescord 1.x/2.x                (admin)
-//	yescord.exe uninstall [--purge]                                   (admin)
+//	<exe>                       tray icon (default)
+//	<exe> service         run as the Windows service (started by the SCM)
+//	<exe> install         create/update and start the service   (admin)
+//	<exe> stop            stop the service, engine and driver   (admin)
+//	<exe> migrate         remove Yescord 1.x/2.x                (admin)
+//	<exe> uninstall [--purge]                                   (admin)
 package main
 
 import (
@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/afroximity/yescord/internal/brand"
 	"github.com/afroximity/yescord/internal/tray"
 	"github.com/afroximity/yescord/internal/version"
 	"github.com/afroximity/yescord/internal/winsvc"
@@ -52,7 +53,7 @@ func main() {
 	if err != nil {
 		// Built as a GUI program, so there is no console: leave a trace for
 		// the installer and exit non-zero.
-		if f, e := os.OpenFile(filepath.Join(os.TempDir(), "yescord-setup.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); e == nil {
+		if f, e := os.OpenFile(filepath.Join(os.TempDir(), brand.Slug()+"-setup.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); e == nil {
 			fmt.Fprintf(f, "%s %s %s: %v\n", time.Now().Format(time.RFC3339), version.Version, cmd, err)
 			f.Close()
 		}

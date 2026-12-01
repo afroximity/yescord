@@ -22,11 +22,11 @@ var langs = map[string]texts{
 		Scope: "Kapsam", ScopeAll: "Tüm siteler", ScopeList: "Yalnızca liste", EditList: "Listeyi düzenle…",
 		CheckUpdate: "Güncellemeleri denetle", InstallUpdate: "%s sürümünü kur", Updating: "Güncelleniyor…",
 		AutoUpdate: "Otomatik güncelle", About: "Hakkında", Exit: "Çıkış",
-		TipOn: "Yescord: açık", TipOff: "Yescord: kapalı",
+		TipOn: "%s: açık", TipOff: "%s: kapalı",
 		TuneOK:            "En iyi yöntem bulundu: %s",
 		TuneNoBlock:       "Bu bağlantıda engel görünmüyor. Ayarlar değişmedi.",
 		TuneFailed:        "Çalışan bir yöntem bulunamadı. Ayarlar değişmedi.",
-		UpToDate:          "Yescord güncel.",
+		UpToDate:          "%s güncel.",
 		UpdateCheckFailed: "Güncellemeler denetlenemedi.",
 		UpdateFailed:      "Güncelleme kurulamadı.",
 	},
@@ -37,11 +37,11 @@ var langs = map[string]texts{
 		Scope: "Scope", ScopeAll: "All sites", ScopeList: "List only", EditList: "Edit list…",
 		CheckUpdate: "Check for updates", InstallUpdate: "Install %s", Updating: "Updating…",
 		AutoUpdate: "Update automatically", About: "About", Exit: "Exit",
-		TipOn: "Yescord: on", TipOff: "Yescord: off",
+		TipOn: "%s: on", TipOff: "%s: off",
 		TuneOK:            "Best method found: %s",
 		TuneNoBlock:       "Nothing looks blocked on this connection. Settings unchanged.",
 		TuneFailed:        "No working method found. Settings unchanged.",
-		UpToDate:          "Yescord is up to date.",
+		UpToDate:          "%s is up to date.",
 		UpdateCheckFailed: "Could not check for updates.",
 		UpdateFailed:      "The update could not be installed.",
 	},
@@ -49,5 +49,5 @@ var langs = map[string]texts{
 
 const (
 	langMenuTitle = "Dil / Language"
-	aboutText     = "Yescord %s\n\nfrom afroximity, with love <3\n\nGoodbyeDPI 0.2.3rc3 (ValdikSS) · WinDivert 2.2.2 (basil00)"
+	aboutText     = "%s %s\n\nfrom afroximity, with love <3\n\nGoodbyeDPI 0.2.3rc3 (ValdikSS) · WinDivert 2.2.2 (basil00)"
 )

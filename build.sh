@@ -1,22 +1,27 @@
 #!/bin/sh
-# Builds dist/yescord-setup-<version>.exe on macOS or Linux.
+# Builds dist/<slug>-setup-<version>.exe on macOS or Linux.
 # Needs: go, makensis (brew install makensis).
 #   ./build.sh            build the installer
 #   ./build.sh sign       also write dist/latest.json (needs the release key)
+# The product name lives in internal/brand/brand.env.
 set -eu
 cd "$(dirname "$0")"
+brand() { sed -n "s/^$1=//p" internal/brand/brand.env; }
+NAME=$(brand NAME) ID=$(brand ID) PUBLISHER=$(brand PUBLISHER)
+SLUG=$(printf %s "$ID" | tr '[:upper:]' '[:lower:]')
 VERSION=$(sed -n 's/^var Version = "\(.*\)"$/\1/p' internal/version/version.go)
-KEY=${YESCORD_KEY:-$HOME/.config/yescord/release.key}
+KEY=${RELEASE_KEY:-$HOME/.config/$SLUG/release.key}
 
 go test ./...
-go run ./tools/mkicon assets/src/discord-2-128.png internal/tray installer
 mkdir -p build dist
-sed "s/3\.0\.0/$VERSION/g" winres/winres.json > build/winres.json
-(cd cmd/yescord && go run github.com/tc-hib/go-winres@v0.3.3 make --in ../../build/winres.json --arch amd64)
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -H windowsgui' -o build/yescord.exe ./cmd/yescord
-makensis -V2 -DVERSION="$VERSION" installer/yescord.nsi
-shasum -a 256 "dist/yescord-setup-$VERSION.exe"
+go run ./tools/mkicon assets/src/discord-2-128.png internal/tray installer
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@NAME@/$NAME/g" -e "s/@ID@/$ID/g" -e "s/@SLUG@/$SLUG/g" -e "s/@PUBLISHER@/$PUBLISHER/g" \
+  winres/winres.tmpl.json > build/winres.json
+(cd cmd/app && go run github.com/tc-hib/go-winres@v0.3.3 make --in ../../build/winres.json --arch amd64)
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -H windowsgui' -o "build/$SLUG.exe" ./cmd/app
+makensis -V2 -DVERSION="$VERSION" -DAPP="$NAME" -DID="$ID" -DSLUG="$SLUG" -DPUBLISHER="$PUBLISHER" installer/setup.nsi
+shasum -a 256 "dist/$SLUG-setup-$VERSION.exe"
 
 if [ "${1:-}" = sign ]; then
-  go run ./tools/release sign -key "$KEY" -installer "dist/yescord-setup-$VERSION.exe" -version "$VERSION"
+  go run ./tools/release sign -key "$KEY" -installer "dist/$SLUG-setup-$VERSION.exe" -version "$VERSION"
 fi

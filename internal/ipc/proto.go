@@ -2,9 +2,6 @@
 // (SYSTEM): one JSON request and one JSON response per pipe connection.
 package ipc
 
-// PipeName is the service's named pipe.
-const PipeName = `\\.\pipe\YescordSvc`
-
 // Commands.
 const (
 	CmdStatus        = "status"

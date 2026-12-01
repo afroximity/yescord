@@ -32,7 +32,7 @@ func main() {
 	on := toNRGBA(src)
 	check(os.WriteFile(filepath.Join(os.Args[2], "icon_on.ico"), ico(on), 0o644))
 	check(os.WriteFile(filepath.Join(os.Args[2], "icon_off.ico"), ico(grey(on)), 0o644))
-	check(os.WriteFile(filepath.Join(os.Args[3], "yescord.ico"), ico(on), 0o644))
+	check(os.WriteFile(filepath.Join(os.Args[3], "app.ico"), ico(on), 0o644))
 }
 
 func toNRGBA(src image.Image) *image.NRGBA {

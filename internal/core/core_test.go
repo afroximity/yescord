@@ -107,7 +107,7 @@ func TestLifecycle(t *testing.T) {
 	st = do(t, c, ipc.CmdSetPreset, "superonline")
 	do(t, c, ipc.CmdSetDNS, "off")
 	do(t, c, ipc.CmdSetScope, "list")
-	if got := f.cmdline(); st.Method != "mode5" || got != "-5 --blacklist "+filepath.Join("INST", "lists", "yescord-list.txt")+" --blacklist "+filepath.Join(c.o.DataDir, "userlist.txt") {
+	if got := f.cmdline(); st.Method != "mode5" || got != "-5 --blacklist "+filepath.Join("INST", "lists", "hosts.txt")+" --blacklist "+filepath.Join(c.o.DataDir, "userlist.txt") {
 		t.Fatalf("method=%s args=%q", st.Method, got)
 	}
 	n = f.starts

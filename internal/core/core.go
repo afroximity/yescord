@@ -114,7 +114,7 @@ func (c *Core) save() {
 }
 
 func (c *Core) lists() []string {
-	return []string{filepath.Join(c.o.InstallDir, "lists", "yescord-list.txt"), filepath.Join(c.o.DataDir, "userlist.txt")}
+	return []string{filepath.Join(c.o.InstallDir, "lists", "hosts.txt"), filepath.Join(c.o.DataDir, "userlist.txt")}
 }
 
 // methodArgs returns the arguments of the selected preset. Caller holds mu.

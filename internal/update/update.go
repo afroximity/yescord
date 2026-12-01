@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/afroximity/yescord/internal/brand"
 	"github.com/afroximity/yescord/internal/version"
 )
 
@@ -38,8 +39,8 @@ type Source struct {
 // GitHub is the production source.
 func GitHub() Source {
 	return Source{
-		ManifestURL: "https://github.com/" + Repo + "/releases/latest/download/latest.json",
-		AssetPrefix: "https://github.com/" + Repo + "/releases/download/",
+		ManifestURL: "https://github.com/" + brand.Repo + "/releases/latest/download/latest.json",
+		AssetPrefix: "https://github.com/" + brand.Repo + "/releases/download/",
 		PublicKey:   PublicKey,
 		Client:      &http.Client{Timeout: 10 * time.Minute},
 	}
@@ -107,7 +108,7 @@ func (s Source) Check(ctx context.Context, current string) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Yescord/"+version.Version)
+	req.Header.Set("User-Agent", brand.ID+"/"+version.Version)
 	resp, err := s.Client.Do(req)
 	if err != nil {
 		return nil, err
@@ -152,7 +153,7 @@ func (s Source) Download(ctx context.Context, m Manifest, dir string) (string, e
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "Yescord/"+version.Version)
+	req.Header.Set("User-Agent", brand.ID+"/"+version.Version)
 	resp, err := s.Client.Do(req)
 	if err != nil {
 		return "", err
@@ -161,7 +162,7 @@ func (s Source) Download(ctx context.Context, m Manifest, dir string) (string, e
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("installer: http %d", resp.StatusCode)
 	}
-	dst := filepath.Join(dir, "yescord-setup-"+m.Version+".exe")
+	dst := filepath.Join(dir, brand.Slug()+"-setup-"+m.Version+".exe")
 	tmp := dst + ".part"
 	f, err := os.Create(tmp)
 	if err != nil {

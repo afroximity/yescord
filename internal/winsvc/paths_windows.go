@@ -5,13 +5,11 @@ package winsvc
 import (
 	"os"
 	"path/filepath"
+
+	"github.com/afroximity/yescord/internal/brand"
 )
 
-const (
-	Name        = "YescordSvc"
-	DisplayName = "Yescord Service"
-	Description = "DPI bypass (GoodbyeDPI) managed from the Yescord tray icon."
-)
+const Description = "DPI bypass (GoodbyeDPI) managed from the tray icon."
 
 // InstallDir is the directory of the running executable.
 func InstallDir() string {
@@ -22,11 +20,11 @@ func InstallDir() string {
 	return filepath.Dir(exe)
 }
 
-// DataDir is %ProgramData%\Yescord.
+// DataDir is %ProgramData%\<ID>.
 func DataDir() string {
 	pd := os.Getenv("ProgramData")
 	if pd == "" {
 		pd = `C:\ProgramData`
 	}
-	return filepath.Join(pd, "Yescord")
+	return filepath.Join(pd, brand.ID)
 }

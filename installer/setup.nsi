@@ -1,5 +1,5 @@
-; Yescord installer. Build: makensis -DVERSION=3.0.0 installer/yescord.nsi
-; Silent: yescord-setup.exe /S   (used by the built-in updater)
+; Installer. Build with ./build.sh.
+; Silent: <slug>-setup-<version>.exe /S   (used by the built-in updater)
 Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
@@ -8,8 +8,13 @@ RequestExecutionLevel admin
 !ifndef VERSION
   !error "pass -DVERSION=x.y.z"
 !endif
-!define APP "Yescord"
-!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Yescord"
+; APP = display name, ID = technical identity, SLUG = lower-case ID. All come
+; from internal/brand/brand.env through build.sh.
+!ifndef APP | ID | SLUG | PUBLISHER
+  !error "pass -DAPP -DID -DSLUG -DPUBLISHER (use build.sh)"
+!endif
+!define EXE "${SLUG}.exe"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 
 !include "MUI2.nsh"
@@ -18,22 +23,22 @@ RequestExecutionLevel admin
 !include "FileFunc.nsh"
 
 Name "${APP} ${VERSION}"
-OutFile "..\dist\yescord-setup-${VERSION}.exe"
-InstallDir "$PROGRAMFILES64\Yescord"
+OutFile "..\dist\${SLUG}-setup-${VERSION}.exe"
+InstallDir "$PROGRAMFILES64\${APP}"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "${APP} ${VERSION}"
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APP}"
-VIAddVersionKey "CompanyName" "afroximity"
+VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "FileDescription" "${APP} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "afroximity"
+VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 
-!define MUI_ICON "yescord.ico"
-!define MUI_UNICON "yescord.ico"
+!define MUI_ICON "app.ico"
+!define MUI_UNICON "app.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION StartTray
@@ -47,12 +52,12 @@ VIAddVersionKey "LegalCopyright" "afroximity"
 !insertmacro MUI_LANGUAGE "Turkish"
 !insertmacro MUI_LANGUAGE "English"
 
-LangString NeedX64 ${LANG_TURKISH} "Yescord yalnızca 64 bit Windows'ta çalışır."
-LangString NeedX64 ${LANG_ENGLISH} "Yescord needs 64-bit Windows."
-LangString NeedWin ${LANG_TURKISH} "Yescord için Windows 10 veya üstü gerekir."
-LangString NeedWin ${LANG_ENGLISH} "Yescord needs Windows 10 or later."
-LangString SvcFailed ${LANG_TURKISH} "Yescord hizmeti kurulamadı. Antivirüs yazılımınız engelliyor olabilir."
-LangString SvcFailed ${LANG_ENGLISH} "The Yescord service could not be installed. Your antivirus may be blocking it."
+LangString NeedX64 ${LANG_TURKISH} "${APP} yalnızca 64 bit Windows'ta çalışır."
+LangString NeedX64 ${LANG_ENGLISH} "${APP} needs 64-bit Windows."
+LangString NeedWin ${LANG_TURKISH} "${APP} için Windows 10 veya üstü gerekir."
+LangString NeedWin ${LANG_ENGLISH} "${APP} needs Windows 10 or later."
+LangString SvcFailed ${LANG_TURKISH} "${APP} hizmeti kurulamadı. Antivirüs yazılımınız engelliyor olabilir."
+LangString SvcFailed ${LANG_ENGLISH} "The ${APP} service could not be installed. Your antivirus may be blocking it."
 LangString KeepSettings ${LANG_TURKISH} "Ayarlarınız ve alan adı listeniz de silinsin mi?"
 LangString KeepSettings ${LANG_ENGLISH} "Also delete your settings and domain list?"
 
@@ -80,47 +85,47 @@ FunctionEnd
 
 ; Starts the tray as the logged-in user, not elevated like the installer.
 Function StartTray
-  Exec '"$WINDIR\explorer.exe" "$INSTDIR\yescord.exe"'
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
 FunctionEnd
 
-Section "Yescord"
+Section "${APP}"
   SetShellVarContext all
   SetOutPath "$INSTDIR"
 
   ; Upgrade: stop the running service (this also stops the engine and
   ; unloads the driver, so their files can be replaced).
-  ${If} ${FileExists} "$INSTDIR\yescord.exe"
-    nsExec::Exec '"$INSTDIR\yescord.exe" stop'
+  ${If} ${FileExists} "$INSTDIR\${EXE}"
+    nsExec::Exec '"$INSTDIR\${EXE}" stop'
     Pop $0
   ${EndIf}
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM goodbyedpi.exe'
   Pop $0
 
-  ; A running tray keeps yescord.exe open. A running program can be renamed
+  ; A running tray keeps ${EXE} open. A running program can be renamed
   ; but not overwritten, so move it aside; the tray switches to the new
   ; version by itself and the leftover is deleted on the next service start.
-  Delete "$INSTDIR\yescord.exe.old*"
-  ${If} ${FileExists} "$INSTDIR\yescord.exe"
+  Delete "$INSTDIR\${EXE}.old*"
+  ${If} ${FileExists} "$INSTDIR\${EXE}"
     System::Call 'kernel32::GetTickCount()i.r1'
-    Rename "$INSTDIR\yescord.exe" "$INSTDIR\yescord.exe.old$1"
+    Rename "$INSTDIR\${EXE}" "$INSTDIR\${EXE}.old$1"
   ${EndIf}
 
-  File "..\build\yescord.exe"
+  File "..\build\${EXE}"
   SetOutPath "$INSTDIR\engine"
   File "..\vendor-bin\engine\goodbyedpi.exe"
   File "..\vendor-bin\engine\WinDivert.dll"
   File "..\vendor-bin\engine\WinDivert64.sys"
   SetOutPath "$INSTDIR\lists"
-  File "..\lists\yescord-list.txt"
+  File "..\lists\hosts.txt"
   SetOutPath "$INSTDIR\licenses"
   File "..\vendor-bin\licenses\*.txt"
   SetOutPath "$INSTDIR"
 
-  ; Remove Yescord 1.x / 2.x (old services, Python tray, MSI package).
-  nsExec::Exec '"$INSTDIR\yescord.exe" migrate'
+  ; Remove afroximity's Yescord 1.x / 2.x (old services, Python tray, MSI package).
+  nsExec::Exec '"$INSTDIR\${EXE}" migrate'
   Pop $0
 
-  nsExec::Exec '"$INSTDIR\yescord.exe" install'
+  nsExec::Exec '"$INSTDIR\${EXE}" install'
   Pop $0
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "$(SvcFailed)" /SD IDOK
@@ -129,11 +134,11 @@ Section "Yescord"
   ${EndIf}
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  WriteRegStr HKLM "${RUN_KEY}" "Yescord" '"$INSTDIR\yescord.exe" tray'
+  WriteRegStr HKLM "${RUN_KEY}" "${ID}" '"$INSTDIR\${EXE}" tray'
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "afroximity"
-  WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\yescord.exe"
+  WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKLM "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
@@ -143,7 +148,7 @@ Section "Yescord"
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKLM "${UNINST_KEY}" "EstimatedSize" "$0"
 
-  CreateShortcut "$SMPROGRAMS\Yescord.lnk" "$INSTDIR\yescord.exe"
+  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
 SectionEnd
 
 Section "Uninstall"
@@ -153,20 +158,20 @@ Section "Uninstall"
   StrCpy $R0 " --purge"
 
   ; Stops and removes the service, the engine and the WinDivert driver.
-  nsExec::Exec '"$INSTDIR\yescord.exe" uninstall$R0'
+  nsExec::Exec '"$INSTDIR\${EXE}" uninstall$R0'
   Pop $0
-  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM yescord.exe'
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ${EXE}'
   Pop $0
   Sleep 800
 
-  DeleteRegValue HKLM "${RUN_KEY}" "Yescord"
+  DeleteRegValue HKLM "${RUN_KEY}" "${ID}"
   DeleteRegKey HKLM "${UNINST_KEY}"
-  Delete "$SMPROGRAMS\Yescord.lnk"
+  Delete "$SMPROGRAMS\${APP}.lnk"
   RMDir /r "$INSTDIR\engine"
   RMDir /r "$INSTDIR\lists"
   RMDir /r "$INSTDIR\licenses"
-  Delete "$INSTDIR\yescord.exe"
-  Delete "$INSTDIR\yescord.exe.old*"
+  Delete "$INSTDIR\${EXE}"
+  Delete "$INSTDIR\${EXE}.old*"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

@@ -3,6 +3,13 @@
 Tray-controlled DPI bypass for Windows (GoodbyeDPI 0.2.3rc3 + WinDivert 2.2.2).
 One `yescord.exe`: tray icon (user), Windows service (SYSTEM), setup helper.
 
+## Renaming
+
+The product name lives in one file: `internal/brand/brand.env`. Change `NAME`
+and rebuild; tray, installer, shortcut and Add/Remove Programs follow. `ID`
+(service, pipe, registry, data folder, exe name) must stay the same once a
+version is public, or existing installs will not upgrade in place.
+
 ## Build (macOS / Linux)
 
     brew install makensis
@@ -24,12 +31,13 @@ offline.
 
 ## Layout
 
+- `internal/brand`    product name and derived identifiers
 - `internal/core`     service logic (portable, tested)
 - `internal/presets`  methods, ISP presets, DNS servers
 - `internal/autotune` + `internal/probe`  the Auto preset
 - `internal/update`   signed updates
 - `internal/engine`, `internal/winsvc`, `internal/ipc`, `internal/tray`  Windows side
-- `installer/yescord.nsi`  NSIS installer
+- `installer/setup.nsi`  NSIS installer
 - `vendor-bin/`       unmodified upstream binaries and their licenses
 
 ## Files on the user's machine

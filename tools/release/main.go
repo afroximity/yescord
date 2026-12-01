@@ -49,16 +49,13 @@ func keygen(args []string) {
 	check(os.MkdirAll(filepath.Dir(*key), 0o700))
 	check(os.WriteFile(*key, []byte(base64.StdEncoding.EncodeToString(priv.Seed())+"\n"), 0o600))
 	p := base64.StdEncoding.EncodeToString(pub)
-	src := fmt.Sprintf(pubTemplate, update.Repo, p)
+	src := fmt.Sprintf(pubTemplate, p)
 	check(os.WriteFile(*pubgo, []byte(src), 0o644))
 	fmt.Println("private key:", *key)
 	fmt.Println("public key: ", p, "->", *pubgo)
 }
 
 const pubTemplate = `package update
-
-// Repo is the GitHub repository that hosts releases.
-const Repo = %q
 
 // PublicKey verifies update manifests (Ed25519, base64). The private half
 // never leaves the maintainer's machine.

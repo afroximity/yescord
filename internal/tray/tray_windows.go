@@ -1,4 +1,4 @@
-// Package tray is the notification-area icon: the only UI Yescord has.
+// Package tray is the notification-area icon: the only UI the program has.
 // It runs as the logged-in user and drives the service over the pipe.
 package tray
 
@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	"github.com/afroximity/yescord/internal/brand"
 	"github.com/afroximity/yescord/internal/ipc"
 	"github.com/afroximity/yescord/internal/presets"
 	"github.com/afroximity/yescord/internal/version"
@@ -27,8 +28,6 @@ var iconOn []byte
 
 //go:embed icon_off.ico
 var iconOff []byte
-
-const regKey = `Software\Yescord`
 
 type app struct {
 	mu        sync.Mutex
@@ -58,7 +57,7 @@ type app struct {
 // updated tray replaces the previous one.
 func Run(respawned bool) {
 	a := &app{respawned: respawned, lang: loadLang()}
-	name, _ := windows.UTF16PtrFromString(`Local\YescordTray`)
+	name, _ := windows.UTF16PtrFromString(brand.TrayMutex())
 	for i := 0; ; i++ {
 		h, err := windows.CreateMutex(nil, false, name)
 		if err == nil {
@@ -170,7 +169,7 @@ func (a *app) ready() {
 	})
 	on(a.langTR, func() { a.setLang("tr") })
 	on(a.langEN, func() { a.setLang("en") })
-	on(a.about, func() { msgBox(fmt.Sprintf(aboutText, version.Version)) })
+	on(a.about, func() { msgBox(fmt.Sprintf(aboutText, brand.Name, version.Version)) })
 	on(a.exit, func() {
 		// Exit turns the bypass off cleanly (engine and driver unloaded, no
 		// reboot needed). It comes back with the tray or at the next boot.
@@ -219,7 +218,7 @@ func (a *app) afterStatus(st ipc.Status) {
 	// An update replaced the program: hand over to the new tray.
 	if st.Version != version.Version && !a.respawned {
 		if exe, err := os.Executable(); err == nil {
-			next := filepath.Join(filepath.Dir(exe), "yescord.exe")
+			next := filepath.Join(filepath.Dir(exe), brand.Exe())
 			a.mu.Lock()
 			a.respawned = true
 			a.mu.Unlock()
@@ -267,7 +266,7 @@ func (a *app) clickUpdate() {
 	case !ok || !resp.OK:
 		msgBox(t.UpdateCheckFailed)
 	case resp.Status.UpdateVersion == "":
-		msgBox(t.UpToDate)
+		msgBox(fmt.Sprintf(t.UpToDate, brand.Name))
 	}
 }
 
@@ -275,7 +274,7 @@ func (a *app) setLang(l string) {
 	a.mu.Lock()
 	a.lang = l
 	a.mu.Unlock()
-	if k, _, err := registry.CreateKey(registry.CURRENT_USER, regKey, registry.SET_VALUE); err == nil {
+	if k, _, err := registry.CreateKey(registry.CURRENT_USER, brand.RegKey(), registry.SET_VALUE); err == nil {
 		_ = k.SetStringValue("Language", l)
 		k.Close()
 	}
@@ -283,7 +282,7 @@ func (a *app) setLang(l string) {
 }
 
 func loadLang() string {
-	if k, err := registry.OpenKey(registry.CURRENT_USER, regKey, registry.QUERY_VALUE); err == nil {
+	if k, err := registry.OpenKey(registry.CURRENT_USER, brand.RegKey(), registry.QUERY_VALUE); err == nil {
 		defer k.Close()
 		if v, _, err := k.GetStringValue("Language"); err == nil && v == "en" {
 			return "en"
@@ -330,9 +329,9 @@ func (a *app) render() {
 		}
 	}
 	if on {
-		systray.SetTooltip(t.TipOn)
+		systray.SetTooltip(fmt.Sprintf(t.TipOn, brand.Name))
 	} else {
-		systray.SetTooltip(t.TipOff)
+		systray.SetTooltip(fmt.Sprintf(t.TipOff, brand.Name))
 	}
 
 	a.enabled.SetTitle(t.Enabled)
@@ -406,6 +405,6 @@ var (
 func msgBox(text string) {
 	const mbIconInformation, mbSetForeground, mbTopmost = 0x40, 0x10000, 0x40000
 	tp, _ := windows.UTF16PtrFromString(text)
-	cp, _ := windows.UTF16PtrFromString("Yescord")
+	cp, _ := windows.UTF16PtrFromString(brand.Name)
 	procMessageBoxW.Call(0, uintptr(unsafe.Pointer(tp)), uintptr(unsafe.Pointer(cp)), mbIconInformation|mbSetForeground|mbTopmost)
 }

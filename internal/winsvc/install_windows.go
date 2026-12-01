@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc/mgr"
 
+	"github.com/afroximity/yescord/internal/brand"
 	"github.com/afroximity/yescord/internal/engine"
 )
 
@@ -28,7 +29,7 @@ const dataSDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)"
 // listSDDL: the user host list is the one file users may edit.
 const listSDDL = "D:PAI(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1301bf;;;BU)"
 
-const userListHeader = "# Yescord - kendi alan adlarınız / your own domains (one per line)\r\n# Kapsam > Yalnızca liste seçiliyken kullanılır. Used when Scope > List only is selected.\r\n"
+const userListHeader = "# Kendi alan adlarınız / your own domains (one per line)\r\n# Kapsam > Yalnızca liste seçiliyken kullanılır. Used when Scope > List only is selected.\r\n"
 
 // Install creates or updates the service and starts it. Idempotent.
 func Install() error {
@@ -49,10 +50,10 @@ func Install() error {
 		ServiceType:  windows.SERVICE_WIN32_OWN_PROCESS,
 		StartType:    mgr.StartAutomatic,
 		ErrorControl: mgr.ErrorNormal,
-		DisplayName:  DisplayName,
+		DisplayName:  brand.Name,
 		Description:  Description,
 	}
-	s, err := m.OpenService(Name)
+	s, err := m.OpenService(brand.Service())
 	if err == nil {
 		engine.WaitStopped(s, 20*time.Second)
 		cur, cerr := s.Config()
@@ -67,7 +68,7 @@ func Install() error {
 			return err
 		}
 	} else {
-		s, err = m.CreateService(Name, exe, cfg, "service")
+		s, err = m.CreateService(brand.Service(), exe, cfg, "service")
 		if err != nil {
 			return fmt.Errorf("create service: %w", err)
 		}
@@ -136,7 +137,7 @@ func Stop() error {
 		return err
 	}
 	defer m.Disconnect()
-	s, err := m.OpenService(Name)
+	s, err := m.OpenService(brand.Service())
 	if err != nil {
 		return nil // not installed
 	}
@@ -155,7 +156,7 @@ func Uninstall(purge bool) error {
 		return err
 	}
 	defer m.Disconnect()
-	engine.StopAndDelete(m, Name, 25*time.Second)
+	engine.StopAndDelete(m, brand.Service(), 25*time.Second)
 	engine.StopDriver()
 	if purge {
 		_ = os.RemoveAll(DataDir())
@@ -171,7 +172,7 @@ func StartUnprivileged() error {
 		return err
 	}
 	defer windows.CloseServiceHandle(scm)
-	name, _ := windows.UTF16PtrFromString(Name)
+	name, _ := windows.UTF16PtrFromString(brand.Service())
 	h, err := windows.OpenService(scm, name, windows.SERVICE_START|windows.SERVICE_QUERY_STATUS)
 	if err != nil {
 		return err

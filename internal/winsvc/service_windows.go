@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 
+	"github.com/afroximity/yescord/internal/brand"
 	"github.com/afroximity/yescord/internal/core"
 	"github.com/afroximity/yescord/internal/engine"
 	"github.com/afroximity/yescord/internal/ipc"
@@ -19,9 +20,9 @@ import (
 	"github.com/afroximity/yescord/internal/version"
 )
 
-// Run is the service entry point (yescord.exe service), started by the SCM.
+// Run is the service entry point (<exe> service), started by the SCM.
 func Run() error {
-	return svc.Run(Name, handler{})
+	return svc.Run(brand.Service(), handler{})
 }
 
 type handler struct{}
@@ -30,7 +31,7 @@ func (handler) Execute(_ []string, r <-chan svc.ChangeRequest, s chan<- svc.Stat
 	s <- svc.Status{State: svc.StartPending}
 	data := DataDir()
 	_ = os.MkdirAll(data, 0o755)
-	logger := openLog(filepath.Join(data, "yescord.log"))
+	logger := openLog(filepath.Join(data, brand.Slug()+".log"))
 	logger.Printf("service %s starting", version.Version)
 	CleanupOldExe()
 
@@ -80,7 +81,7 @@ func openLog(path string) *log.Logger {
 
 // CleanupOldExe removes executables an update renamed out of the way.
 func CleanupOldExe() {
-	old, _ := filepath.Glob(filepath.Join(InstallDir(), "yescord.exe.old*"))
+	old, _ := filepath.Glob(filepath.Join(InstallDir(), brand.Exe()+".old*"))
 	for _, f := range old {
 		_ = os.Remove(f) // fails while an old tray still runs from it; retried next start
 	}

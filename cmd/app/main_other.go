@@ -8,6 +8,6 @@ import (
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "yescord runs on Windows only; build with GOOS=windows")
+	fmt.Fprintln(os.Stderr, "this program runs on Windows only; build with GOOS=windows")
 	os.Exit(1)
 }

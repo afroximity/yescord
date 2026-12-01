@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/Microsoft/go-winio"
+
+	"github.com/afroximity/yescord/internal/brand"
 )
 
 // pipeSDDL: SYSTEM and Administrators full control, interactive users
@@ -15,7 +17,7 @@ const pipeSDDL = "D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)"
 
 // Listen creates the service pipe.
 func Listen() (net.Listener, error) {
-	return winio.ListenPipe(PipeName, &winio.PipeConfig{
+	return winio.ListenPipe(brand.Pipe(), &winio.PipeConfig{
 		SecurityDescriptor: pipeSDDL,
 		InputBufferSize:    4096,
 		OutputBufferSize:   4096,
@@ -47,7 +49,7 @@ func Serve(ln net.Listener, handle func(Request) Response) {
 func Call(req Request, wait time.Duration) (Response, error) {
 	var resp Response
 	dial := 2 * time.Second
-	conn, err := winio.DialPipe(PipeName, &dial)
+	conn, err := winio.DialPipe(brand.Pipe(), &dial)
 	if err != nil {
 		return resp, err
 	}
