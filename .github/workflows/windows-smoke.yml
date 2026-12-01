@@ -38,11 +38,11 @@ jobs:
       - name: Service and engine
         shell: pwsh
         run: |
-          for ($i=0;$i -lt 30;$i++) {
-            try { $state = (& .\build\control.exe status | ConvertFrom-Json).status; if ($state.running -and $state.dns_running) { break } } catch {}
+          for ($i=0;$i -lt 10;$i++) {
+            try { $raw = & .\build\control.exe status; "control: $raw"; $state = ($raw | ConvertFrom-Json).status; if ($state.running -and $state.dns_running) { break } } catch {}
             Start-Sleep 2
           }
-          if (-not $state.dns_running) { Get-Content "$env:ProgramData\Yescord\dnscrypt.log" -ErrorAction SilentlyContinue; throw "Encrypted DNS did not start" }
+          if (-not $state.dns_running) { Get-Content "$env:ProgramData\Yescord\*.log" -ErrorAction SilentlyContinue; sc.exe query YescordSvc; Get-ChildItem "$env:ProgramData\Yescord"; throw "Encrypted DNS did not start" }
           "--- bundle status"; $state | ConvertTo-Json
           Get-DnsClientServerAddress | Format-Table
           sc.exe query YescordSvc
