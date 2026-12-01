@@ -41,8 +41,8 @@ type Options struct {
 	Updater    Updater
 	Prober     autotune.Prober // nil: real network probe
 	Lookup     func(ctx context.Context, host, server string) ([]string, error)
-	Settle     time.Duration   // wait after engine start before probing
-	Watch      time.Duration   // watchdog interval
+	Settle     time.Duration // wait after engine start before probing
+	Watch      time.Duration // watchdog interval
 	Logf       func(string, ...any)
 }
 
