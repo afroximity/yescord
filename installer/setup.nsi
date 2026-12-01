@@ -95,8 +95,13 @@ Section "${APP}"
   ; Upgrade: stop the running service (this also stops the engine and
   ; unloads the driver, so their files can be replaced).
   ${If} ${FileExists} "$INSTDIR\${EXE}"
-    nsExec::Exec '"$INSTDIR\${EXE}" stop'
+    ; Use the incoming recovery code, not an older installed rollback bug.
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File /oname=setup-helper.exe "..\build\${EXE}"
+    nsExec::Exec '"$PLUGINSDIR\setup-helper.exe" stop'
     Pop $0
+    SetOutPath "$INSTDIR"
     ${If} $0 != 0
       MessageBox MB_ICONSTOP "$(SvcFailed)" /SD IDOK
       SetErrorLevel 2

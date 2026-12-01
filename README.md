@@ -1,7 +1,37 @@
 # Yescord
 
-Tray-controlled DPI bypass for Windows (GoodbyeDPI 0.2.3rc3 + WinDivert 2.2.2).
+Tray-controlled Windows bundle: GoodbyeDPI 0.2.3rc3 + WinDivert 2.2.2 + unmodified dnscrypt-proxy 2.1.21.
 One `yescord.exe`: tray icon (user), Windows service (SYSTEM), setup helper.
+
+## Controls (3.1)
+
+- **DPI bypass** switches GoodbyeDPI only. Fresh installs start with `-1`.
+- **Hazır profil / Starting profile**: Türk Telekom (`-5 --set-ttl 5`),
+  Superonline (`-1`), Vodafone (`-5`). These are starting points, not ISP
+  compatibility guarantees. Only the Superonline `-1` browser case has field evidence.
+- **Elle yöntem / Manual method** replaces the profile, not another layer.
+  There is one selected profile OR manual method; DNS is never changed by it.
+- **Şifreli DNS / Encrypted DNS** controls dnscrypt-proxy independently:
+  Cloudflare/Quad9/Google over DoH, or Quad9 over DNSCrypt. No DoT claim.
+- **Exit** stops both components and restores prior adapter DNS. DPI off alone
+  deliberately leaves encrypted DNS running. DNS off alone leaves DPI unchanged.
+
+Encrypted DNS is not a VPN: it encrypts DNS requests, not all application traffic.
+Programs with their own resolver can bypass Windows DNS. Discord voice/UDP is
+not covered by GoodbyeDPI; opening the website is not proof the app/updater works.
+
+The resolver is checked before adapter changes. A durable `dns-backup.json`
+preserves static vs automatic DNS for IPv4 and IPv6. Stop/uninstall restores it;
+service restart recovers interrupted changes. A service crash can cause a brief
+DNS outage until SCM recovery; this is not zero-downtime. Newly active adapters
+are reconciled roughly every 30 seconds. VPN and enterprise DNS policies need
+separate compatibility testing. No plaintext fallback is configured.
+
+Existing installations retain their DPI selection; select **Superonline** or
+**Manual method > -1** for the field-test starting point.
+
+During user testing deliver the local installer directly. Do not tag or create
+a GitHub release until the owner confirms the real connection works.
 
 ## Renaming
 
@@ -33,7 +63,8 @@ offline.
 
 - `internal/brand`    product name and derived identifiers
 - `internal/core`     service logic (portable, tested)
-- `internal/presets`  methods, ISP presets, DNS servers
+- `internal/presets`  methods, three starting profiles, static encrypted DNS stamps
+- `internal/dnsproxy` dnscrypt-proxy child, encrypted upstream check, adapter rollback
 - `internal/autotune` + `internal/probe`  the Auto preset
 - `internal/update`   signed updates
 - `internal/engine`, `internal/winsvc`, `internal/ipc`, `internal/tray`  Windows side
@@ -43,5 +74,5 @@ offline.
 ## Files on the user's machine
 
 - `C:\Program Files\Yescord`: program, engine, bundled domain list
-- `C:\ProgramData\Yescord`: `config.json`, `userlist.txt`, `yescord.log`, `engine.log`
+- `C:\ProgramData\Yescord`: `config.json`, `userlist.txt`, `yescord.log`, `engine.log`, `dnscrypt.log`, DNS rollback journal
 - `custom_args` in `config.json` (admin only) adds a "Custom" preset.
