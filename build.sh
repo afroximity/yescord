@@ -20,7 +20,7 @@ sed -e "s/@VERSION@/$VERSION/g" -e "s/@NAME@/$NAME/g" -e "s/@ID@/$ID/g" -e "s/@S
 (cd cmd/app && go run github.com/tc-hib/go-winres@v0.3.3 make --in ../../build/winres.json --arch amd64)
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -H windowsgui' -o "build/$SLUG.exe" ./cmd/app
 makensis -V2 -DVERSION="$VERSION" -DAPP="$NAME" -DID="$ID" -DSLUG="$SLUG" -DPUBLISHER="$PUBLISHER" installer/setup.nsi
-shasum -a 256 "dist/$SLUG-setup-$VERSION.exe"
+if command -v shasum >/dev/null; then shasum -a 256 "dist/$SLUG-setup-$VERSION.exe"; else sha256sum "dist/$SLUG-setup-$VERSION.exe"; fi
 
 if [ "${1:-}" = sign ]; then
   go run ./tools/release sign -key "$KEY" -installer "dist/$SLUG-setup-$VERSION.exe" -version "$VERSION"
