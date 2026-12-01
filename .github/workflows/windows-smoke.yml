@@ -41,6 +41,16 @@ jobs:
           "--- service log"; Get-Content "$env:ProgramData\Yescord\yescord.log" -ErrorAction SilentlyContinue
           "--- engine log"; Get-Content "$env:ProgramData\Yescord\engine.log" -ErrorAction SilentlyContinue
           if (-not (Get-Process goodbyedpi -ErrorAction SilentlyContinue)) { throw "engine is not running" }
+          "--- network with the engine running"
+          $bad = 0
+          foreach ($n in 'www.google.com','github.com','discord.com') {
+            try { $a = (Resolve-DnsName $n -Type A -DnsOnly -ErrorAction Stop | Where-Object IPAddress | Select-Object -First 1).IPAddress; "dns $n -> $a" } catch { "dns $n FAILED: $_"; $bad++ }
+          }
+          foreach ($u in 'https://www.google.com/','https://github.com/','https://discord.com/','http://example.com/') {
+            $code = curl.exe -s -o NUL -m 15 -w '%{http_code} %{time_total}s' $u; "$u -> $code (exit $LASTEXITCODE)"
+            if ($LASTEXITCODE -ne 0) { $bad++ }
+          }
+          if ($bad) { throw "$bad network checks failed while the engine was running" }
           exit 0
       - name: Tray
         shell: pwsh
