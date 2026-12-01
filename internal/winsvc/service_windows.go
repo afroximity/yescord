@@ -43,6 +43,7 @@ func (handler) Execute(_ []string, r <-chan svc.ChangeRequest, s chan<- svc.Stat
 	}
 	c := core.New(core.Options{
 		DNS:        dns,
+		SetStartup: SetStartup,
 		InstallDir: InstallDir(),
 		DataDir:    data,
 		Engine:     &engine.Proc{Dir: filepath.Join(InstallDir(), "engine"), LogPath: filepath.Join(data, "engine.log")},

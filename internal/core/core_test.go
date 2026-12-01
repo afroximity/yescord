@@ -72,10 +72,10 @@ func do(t *testing.T, c *Core, cmd, val string) ipc.Status {
 func TestLifecycle(t *testing.T) {
 	c, f := newCore(t, Options{})
 	st := do(t, c, ipc.CmdStatus, "")
-	if !st.Running || !st.Enabled || st.Preset != "mode1" || st.Method != "mode1" {
+	if !st.Running || !st.Enabled || st.Preset != "mode9" || st.Method != "mode9" {
 		t.Fatalf("fresh install should run the default: %+v", st)
 	}
-	if got, want := f.cmdline(), "-1"; got != want {
+	if got, want := f.cmdline(), "-9"; got != want {
 		t.Fatalf("args %q", got)
 	}
 

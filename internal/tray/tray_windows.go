@@ -51,7 +51,8 @@ type app struct {
 	preset, auto, methods    *systray.MenuItem
 	custom                   *systray.MenuItem
 	isps, meths              map[string]*systray.MenuItem
-	dns, dnsOff              *systray.MenuItem
+	dns, dnsEnabled          *systray.MenuItem
+	startup                  *systray.MenuItem
 	dnsItems                 map[string]*systray.MenuItem
 	scope, scopeAll          *systray.MenuItem
 	scopeList, editList      *systray.MenuItem
@@ -135,7 +136,6 @@ func (a *app) ready() {
 	systray.SetIcon(iconOff)
 	a.enabled = systray.AddMenuItemCheckbox("", "", false)
 	a.restart = systray.AddMenuItem("", "")
-	systray.AddSeparator()
 
 	a.preset = systray.AddMenuItem("", "")
 	a.auto = systray.AddMenuItemCheckbox("", "", false)
@@ -151,18 +151,19 @@ func (a *app) ready() {
 	a.custom = a.methods.AddSubMenuItemCheckbox("", "", false)
 	a.custom.Hide()
 
-	a.dns = systray.AddMenuItem("", "")
-	a.dnsItems = map[string]*systray.MenuItem{}
-	for _, d := range presets.DNSServers {
-		a.dnsItems[d.ID] = a.dns.AddSubMenuItemCheckbox(d.Name, "", false)
-	}
-	a.dnsOff = a.dns.AddSubMenuItemCheckbox("", "", false)
-
 	a.scope = systray.AddMenuItem("", "")
 	a.scopeAll = a.scope.AddSubMenuItemCheckbox("", "", false)
 	a.scopeList = a.scope.AddSubMenuItemCheckbox("", "", false)
 	a.editList = a.scope.AddSubMenuItem("", "")
 	systray.AddSeparator()
+	a.dnsEnabled = systray.AddMenuItemCheckbox("", "", false)
+	a.dns = systray.AddMenuItem("", "")
+	a.dnsItems = map[string]*systray.MenuItem{}
+	for _, d := range presets.DNSServers {
+		a.dnsItems[d.ID] = a.dns.AddSubMenuItemCheckbox(d.Name, "", false)
+	}
+	systray.AddSeparator()
+	a.startup = systray.AddMenuItemCheckbox("", "", false)
 
 	a.update = systray.AddMenuItem("", "")
 	a.autoUpdate = systray.AddMenuItemCheckbox("", "", false)
@@ -204,7 +205,26 @@ func (a *app) ready() {
 	for id, it := range a.dnsItems {
 		on(it, cmd(ipc.CmdSetDNS, id))
 	}
-	on(a.dnsOff, cmd(ipc.CmdSetDNS, presets.DNSOff))
+	on(a.dnsEnabled, func() {
+		a.mu.Lock()
+		on := a.have && a.st.DNS != presets.DNSOff
+		a.mu.Unlock()
+		value := "1"
+		if on {
+			value = "0"
+		}
+		a.send(ipc.CmdSetDNSEnabled, value)
+	})
+	on(a.startup, func() {
+		a.mu.Lock()
+		on := a.st.StartAtLogin
+		a.mu.Unlock()
+		value := "1"
+		if on {
+			value = "0"
+		}
+		a.send(ipc.CmdSetStartup, value)
+	})
 	on(a.scopeAll, cmd(ipc.CmdSetScope, presets.ScopeAll))
 	on(a.scopeList, cmd(ipc.CmdSetScope, presets.ScopeList))
 	on(a.editList, func() {
@@ -409,7 +429,7 @@ func (a *app) render() {
 	}
 
 	a.enabled.SetTitle(t.Enabled)
-	check(a.enabled, ok && st.Running)
+	check(a.enabled, ok && st.Enabled)
 	a.restart.SetTitle(t.Restart)
 	able(ok && st.Enabled && !st.Tuning, a.restart)
 
@@ -441,15 +461,17 @@ func (a *app) render() {
 		a.custom.Hide()
 	}
 
+	a.dnsEnabled.SetTitle(t.DNSEnabled)
+	check(a.dnsEnabled, ok && st.DNS != presets.DNSOff)
 	a.dns.SetTitle(t.DNS)
 	if d, found := presets.FindDNS(st.DNS); found && st.DNSRunning {
 		a.dns.SetTitle(t.DNS + ": " + d.Name)
 	}
 	for id, it := range a.dnsItems {
-		check(it, st.DNS == id && st.DNSRunning)
+		check(it, st.DNS == id)
 	}
-	a.dnsOff.SetTitle(t.Off)
-	check(a.dnsOff, st.DNS == presets.DNSOff)
+	a.startup.SetTitle(t.Startup)
+	check(a.startup, ok && st.StartAtLogin)
 
 	a.scope.SetTitle(t.Scope)
 	a.scopeAll.SetTitle(t.ScopeAll)
@@ -476,8 +498,21 @@ func (a *app) render() {
 	a.exit.SetTitle(t.Exit)
 
 	// Settings need the service; while Auto runs they wait for it to finish.
-	able(ok && !st.Tuning, a.auto, a.preset, a.methods, a.dns, a.scope)
-	able(ok, a.enabled, a.autoUpdate)
+	groups := enabledControls(st, ok)
+	able(groups.DPI, a.auto, a.preset, a.methods, a.scope, a.scopeAll, a.scopeList, a.editList)
+	for _, it := range a.isps {
+		able(groups.DPI, it)
+	}
+	for _, it := range a.meths {
+		able(groups.DPI, it)
+	}
+	able(groups.DPI, a.custom)
+	able(groups.DNS, a.dns)
+	for _, it := range a.dnsItems {
+		able(groups.DNS, it)
+	}
+	able(ok && !st.Tuning, a.dnsEnabled)
+	able(ok, a.enabled, a.autoUpdate, a.startup)
 }
 
 var (

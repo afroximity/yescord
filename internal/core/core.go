@@ -44,6 +44,7 @@ type Options struct {
 	DataDir    string
 	Engine     Engine
 	DNS        DNSManager
+	SetStartup func(bool) error
 	Updater    Updater
 	Prober     autotune.Prober // nil: real network probe
 	Lookup     func(ctx context.Context, host, server string) ([]string, error)
@@ -270,6 +271,7 @@ func (c *Core) status() ipc.Status {
 		Scope:         c.cfg.Scope,
 		HasCustom:     cerr == nil,
 		AutoUpdate:    c.cfg.AutoUpdate,
+		StartAtLogin:  c.cfg.StartAtLogin,
 		Tuning:        c.tuning,
 		TuneSeq:       c.tuneSeq,
 		TuneResult:    c.tuneResult,
@@ -282,7 +284,7 @@ func (c *Core) status() ipc.Status {
 // Handle executes one tray command.
 func (c *Core) Handle(req ipc.Request) ipc.Response {
 	err := c.handle(req)
-	if req.Cmd == ipc.CmdSetDNS && err == "" {
+	if (req.Cmd == ipc.CmdSetDNS || req.Cmd == ipc.CmdSetDNSEnabled) && err == "" {
 		c.mu.Lock()
 		err = c.dnsErr
 		c.mu.Unlock()
@@ -353,10 +355,32 @@ func (c *Core) handle(req ipc.Request) string {
 		})
 	case ipc.CmdAutotune:
 		return c.startTune()
+	case ipc.CmdSetDNSEnabled:
+		if req.Value != "0" && req.Value != "1" {
+			return "invalid DNS switch"
+		}
+		return change(func() string {
+			if req.Value == "0" {
+				if c.cfg.DNS != presets.DNSOff {
+					c.cfg.LastDNS = c.cfg.DNS
+				}
+				c.cfg.DNS = presets.DNSOff
+			} else {
+				c.cfg.DNS = c.cfg.LastDNS
+			}
+			return ""
+		})
 	case ipc.CmdSetDNS:
 		return change(func() string {
 			if _, ok := presets.FindDNS(req.Value); !ok && req.Value != presets.DNSOff {
 				return "unknown dns"
+			}
+			if req.Value == presets.DNSOff {
+				if c.cfg.DNS != presets.DNSOff {
+					c.cfg.LastDNS = c.cfg.DNS
+				}
+			} else {
+				c.cfg.LastDNS = req.Value
 			}
 			c.cfg.DNS = req.Value
 			return ""
@@ -369,6 +393,22 @@ func (c *Core) handle(req ipc.Request) string {
 			c.cfg.Scope = req.Value
 			return ""
 		})
+	case ipc.CmdSetStartup:
+		if req.Value != "0" && req.Value != "1" {
+			return "invalid startup switch"
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.o.SetStartup == nil {
+			return "startup setting unavailable"
+		}
+		on := req.Value == "1"
+		if err := c.o.SetStartup(on); err != nil {
+			return err.Error()
+		}
+		c.cfg.StartAtLogin = on
+		c.save()
+		return ""
 	case ipc.CmdSetAutoUpdate:
 		c.mu.Lock()
 		c.cfg.AutoUpdate = req.Value == "1"

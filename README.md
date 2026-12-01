@@ -5,7 +5,7 @@ One `yescord.exe`: tray icon (user), Windows service (SYSTEM), setup helper.
 
 ## Controls (3.1)
 
-- **DPI bypass** switches GoodbyeDPI only. Fresh installs start with `-1`.
+- **DPI bypass** switches GoodbyeDPI only. Fresh installs start with `-9`.
 - **Hazır profil / Starting profile**: Türk Telekom (`-5 --set-ttl 5`),
   Superonline (`-1`), Vodafone (`-5`). These are starting points, not ISP
   compatibility guarantees. Only the Superonline `-1` browser case has field evidence.
@@ -13,6 +13,9 @@ One `yescord.exe`: tray icon (user), Windows service (SYSTEM), setup helper.
   There is one selected profile OR manual method; DNS is never changed by it.
 - **Şifreli DNS / Encrypted DNS** controls dnscrypt-proxy independently:
   Cloudflare/Quad9/Google over DoH, or Quad9 over DNSCrypt. No DoT claim.
+- **DPI Bypass** and **DNS Encryption** are independent checkboxes. Their configuration menus are disabled while unchecked. DNS off/on remembers the last provider.
+- **Start with Windows** controls both service boot startup and the tray login entry; reinstall preserves it. Defaults on.
+- Fresh-install defaults are DPI on (`-9`) and DNS encryption on (Cloudflare DoH). Existing selections are preserved on upgrade.
 - **Exit** stops both components and restores prior adapter DNS. DPI off alone
   deliberately leaves encrypted DNS running. DNS off alone leaves DPI unchanged.
 

@@ -154,7 +154,7 @@ Section "${APP}"
   ${EndIf}
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  WriteRegStr HKLM "${RUN_KEY}" "${ID}" '"$INSTDIR\${EXE}" tray'
+  ; The install command applies the persisted startup preference (service + tray).
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "${PUBLISHER}"

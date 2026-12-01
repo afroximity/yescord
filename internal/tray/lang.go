@@ -3,6 +3,7 @@ package tray
 // Menu and message texts. Turkish is the default language.
 type texts struct {
 	Enabled, Restart                     string
+	DNSEnabled, Startup                  string
 	SettingFailed                        string
 	Preset, Auto, AutoBusy, Methods      string
 	Custom, DNS, Off                     string
@@ -17,9 +18,10 @@ type texts struct {
 
 var langs = map[string]texts{
 	"tr": {
-		SettingFailed: "Ayar değiştirilemedi.", Enabled: "DPI bypass", Restart: "Yeniden başlat",
+		SettingFailed: "Ayar değiştirilemedi.", Enabled: "DPI Bypass", Restart: "Yeniden başlat",
+		DNSEnabled: "DNS şifreleme", Startup: "Başlangıçta başlat",
 		Preset: "Hazır profil", Auto: "Otomatik (en iyisini bul)", AutoBusy: "Otomatik: deneniyor…", Methods: "Elle yöntem",
-		Custom: "Özel", DNS: "Şifreli DNS", Off: "Kapalı (önceki DNS ayarları)",
+		Custom: "Özel", DNS: "DNS sağlayıcısı", Off: "Kapalı (önceki DNS ayarları)",
 		Scope: "Kapsam", ScopeAll: "Tüm siteler", ScopeList: "Yalnızca liste", EditList: "Listeyi düzenle…",
 		CheckUpdate: "Güncellemeleri denetle", InstallUpdate: "%s sürümünü kur", Updating: "Güncelleniyor…",
 		AutoUpdate: "Otomatik güncelle", About: "Hakkında", Exit: "Çıkış",
@@ -32,9 +34,10 @@ var langs = map[string]texts{
 		UpdateFailed:      "Güncelleme kurulamadı.",
 	},
 	"en": {
-		SettingFailed: "Could not change the setting.", Enabled: "DPI bypass", Restart: "Restart",
+		SettingFailed: "Could not change the setting.", Enabled: "DPI Bypass", Restart: "Restart",
+		DNSEnabled: "DNS Encryption", Startup: "Start with Windows",
 		Preset: "Starting profile", Auto: "Auto (find the best)", AutoBusy: "Auto: testing…", Methods: "Manual method",
-		Custom: "Custom", DNS: "Encrypted DNS", Off: "Off (previous DNS settings)",
+		Custom: "Custom", DNS: "DNS provider", Off: "Off (previous DNS settings)",
 		Scope: "Scope", ScopeAll: "All sites", ScopeList: "List only", EditList: "Edit list…",
 		CheckUpdate: "Check for updates", InstallUpdate: "Install %s", Updating: "Updating…",
 		AutoUpdate: "Update automatically", About: "About", Exit: "Exit",

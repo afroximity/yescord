@@ -12,6 +12,8 @@ const (
 	CmdResume        = "resume"  // tray start
 	CmdSetPreset     = "set_preset"
 	CmdSetDNS        = "set_dns"
+	CmdSetDNSEnabled = "set_dns_enabled"
+	CmdSetStartup    = "set_startup"
 	CmdSetScope      = "set_scope"
 	CmdSetAutoUpdate = "set_auto_update" // value: "1" | "0"
 	CmdAutotune      = "autotune"
@@ -33,17 +35,18 @@ const (
 
 // Status is the full service state; every response carries it.
 type Status struct {
-	Version    string `json:"version"`
-	Enabled    bool   `json:"enabled"`
-	Running    bool   `json:"running"`
-	Preset     string `json:"preset"`
-	Method     string `json:"method"`
-	DNS        string `json:"dns"`
-	DNSRunning bool   `json:"dns_running"`
-	DNSError   string `json:"dns_error,omitempty"`
-	Scope      string `json:"scope"`
-	HasCustom  bool   `json:"has_custom"`
-	AutoUpdate bool   `json:"auto_update"`
+	Version      string `json:"version"`
+	Enabled      bool   `json:"enabled"`
+	Running      bool   `json:"running"`
+	Preset       string `json:"preset"`
+	Method       string `json:"method"`
+	DNS          string `json:"dns"`
+	DNSRunning   bool   `json:"dns_running"`
+	DNSError     string `json:"dns_error,omitempty"`
+	Scope        string `json:"scope"`
+	HasCustom    bool   `json:"has_custom"`
+	AutoUpdate   bool   `json:"auto_update"`
+	StartAtLogin bool   `json:"start_at_login"`
 
 	Tuning     bool   `json:"tuning"`
 	TuneSeq    int    `json:"tune_seq"` // bumped when a run finishes

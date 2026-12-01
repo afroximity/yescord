@@ -85,7 +85,7 @@ const (
 	PresetAuto   = "auto"
 	PresetCustom = "custom"
 
-	DefaultMethod = "mode1"
+	DefaultMethod = "mode9"
 	DefaultDNS    = "cloudflare"
 )
 

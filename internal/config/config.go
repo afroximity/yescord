@@ -11,22 +11,26 @@ import (
 )
 
 type Config struct {
-	Enabled    bool   `json:"enabled"`
-	Preset     string `json:"preset"`      // auto | custom | ISP id | method id
-	AutoMethod string `json:"auto_method"` // last Auto result
-	DNS        string `json:"dns"`         // DNS id | off
-	Scope      string `json:"scope"`       // all | list
-	CustomArgs string `json:"custom_args"`
-	AutoUpdate bool   `json:"auto_update"`
+	Enabled      bool   `json:"enabled"`
+	Preset       string `json:"preset"`      // auto | custom | ISP id | method id
+	AutoMethod   string `json:"auto_method"` // last Auto result
+	DNS          string `json:"dns"`         // DNS id | off
+	LastDNS      string `json:"last_dns"`    // provider retained while DNS encryption is off
+	Scope        string `json:"scope"`       // all | list
+	CustomArgs   string `json:"custom_args"`
+	AutoUpdate   bool   `json:"auto_update"`
+	StartAtLogin bool   `json:"start_at_login"`
 }
 
 func Default() Config {
 	return Config{
-		Enabled:    true,
-		Preset:     presets.DefaultMethod,
-		DNS:        presets.DefaultDNS,
-		Scope:      presets.ScopeAll,
-		AutoUpdate: true,
+		Enabled:      true,
+		Preset:       presets.DefaultMethod,
+		DNS:          presets.DefaultDNS,
+		LastDNS:      presets.DefaultDNS,
+		Scope:        presets.ScopeAll,
+		AutoUpdate:   true,
+		StartAtLogin: true,
 	}
 }
 
@@ -34,6 +38,9 @@ func Default() Config {
 // older file can never put the service in an undefined state.
 func (c *Config) Sanitize() {
 	d := Default()
+	if _, ok := presets.FindDNS(c.LastDNS); !ok {
+		c.LastDNS = d.DNS
+	}
 	if !presets.ValidPreset(c.Preset) {
 		c.Preset = d.Preset
 	}

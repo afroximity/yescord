@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/afroximity/yescord/internal/brand"
+	"github.com/afroximity/yescord/internal/config"
 	"github.com/afroximity/yescord/internal/dnsproxy"
 	"github.com/afroximity/yescord/internal/engine"
 )
@@ -47,9 +48,14 @@ func Install() error {
 	}
 	defer m.Disconnect()
 
+	saved := config.Load(filepath.Join(DataDir(), "config.json"))
+	startType := uint32(mgr.StartManual)
+	if saved.StartAtLogin {
+		startType = mgr.StartAutomatic
+	}
 	cfg := mgr.Config{
 		ServiceType:  windows.SERVICE_WIN32_OWN_PROCESS,
-		StartType:    mgr.StartAutomatic,
+		StartType:    startType,
 		ErrorControl: mgr.ErrorNormal,
 		DisplayName:  brand.Name,
 		Description:  Description,
@@ -83,6 +89,9 @@ func Install() error {
 	}, 86400)
 	if err := setServiceACL(s); err != nil {
 		return fmt.Errorf("service acl: %w", err)
+	}
+	if err := SetStartup(saved.StartAtLogin); err != nil {
+		return fmt.Errorf("startup setting: %w", err)
 	}
 	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 		return fmt.Errorf("start service: %w", err)
