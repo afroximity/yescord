@@ -1,0 +1,65 @@
+name: windows-smoke
+# Builds the installer on a real Windows machine, installs it silently and
+# checks the service, the engine, the tray and the uninstaller.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build installer
+        shell: bash
+        run: |
+          command -v makensis || choco install nsis -y --no-progress
+          export PATH="$PATH:/c/Program Files (x86)/NSIS"
+          ./build.sh
+          ls -la dist
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\*-setup-*.exe).FullName
+          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Get-Content "$env:TEMP\*-setup.log" -ErrorAction SilentlyContinue; exit 1 }
+          Get-ChildItem "$env:ProgramFiles\Yescord" -Recurse | Select-Object FullName, Length
+      - name: Service and engine
+        shell: pwsh
+        run: |
+          Start-Sleep 8
+          sc.exe query YescordSvc
+          sc.exe qc YescordSvc
+          Get-Process yescord, goodbyedpi -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, SessionId
+          sc.exe query WinDivert
+          "--- service log"; Get-Content "$env:ProgramData\Yescord\yescord.log" -ErrorAction SilentlyContinue
+          "--- engine log"; Get-Content "$env:ProgramData\Yescord\engine.log" -ErrorAction SilentlyContinue
+          if (-not (Get-Process goodbyedpi -ErrorAction SilentlyContinue)) { Write-Error "engine is not running"; exit 1 }
+      - name: Tray
+        shell: pwsh
+        run: |
+          "explorer running: $([bool](Get-Process explorer -ErrorAction SilentlyContinue))"
+          Start-Process "$env:ProgramFiles\Yescord\yescord.exe"
+          Start-Sleep 25
+          Get-Process yescord | Format-Table Id, ProcessName, SessionId, StartTime
+          "--- tray log"; Get-Content "$env:LOCALAPPDATA\Yescord\tray.log" -ErrorAction SilentlyContinue
+          $log = Get-Content "$env:LOCALAPPDATA\Yescord\tray.log" -Raw -ErrorAction SilentlyContinue
+          if ($log -notmatch 'service answered') { Write-Error "tray never talked to the service"; exit 1 }
+          if ($log -notmatch 'menu built') { Write-Error "tray icon/menu did not come up"; exit 1 }
+          if ($log -match 'systray error|panic|goroutine ') { Write-Error "tray reported an error"; exit 1 }
+      - name: Uninstall leaves nothing behind
+        shell: pwsh
+        run: |
+          $p = Start-Process "$env:ProgramFiles\Yescord\uninstall.exe" -ArgumentList '/S' -Wait -PassThru
+          Start-Sleep 6
+          sc.exe query YescordSvc; sc.exe query WinDivert
+          $left = Get-Process yescord, goodbyedpi -ErrorAction SilentlyContinue
+          $svc = Get-Service YescordSvc, WinDivert -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:ProgramFiles\Yescord" -Recurse -ErrorAction SilentlyContinue | Select-Object FullName
+          if ($left -or $svc) { Write-Error "processes or services left behind"; exit 1 }

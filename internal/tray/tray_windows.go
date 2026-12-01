@@ -5,10 +5,14 @@ package tray
 import (
 	_ "embed"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -38,6 +42,8 @@ type app struct {
 	seenTune  bool
 	iconState int // 0 unset, 1 on, 2 off
 	respawned bool
+	isReady   atomic.Bool
+	logged    bool
 	mutex     windows.Handle
 
 	enabled, restart         *systray.MenuItem
@@ -56,6 +62,8 @@ type app struct {
 // Run shows the tray icon and blocks until Exit. respawned is set when an
 // updated tray replaces the previous one.
 func Run(respawned bool) {
+	openLog()
+	log.Printf("tray %s starting (pid %d, respawned=%v)", version.Version, os.Getpid(), respawned)
 	a := &app{respawned: respawned, lang: loadLang()}
 	name, _ := windows.UTF16PtrFromString(brand.TrayMutex())
 	for i := 0; ; i++ {
@@ -69,16 +77,60 @@ func Run(respawned bool) {
 		}
 		// Already running. A respawned tray waits for its predecessor to leave.
 		if !respawned || i > 50 {
+			log.Printf("another tray is already running, leaving: %v", err)
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	systray.Run(a.ready, func() {})
+	// If the taskbar refuses the icon (it can while Explorer is still
+	// starting), the library never calls ready and would sit there invisible,
+	// blocking every later start. Try again from a fresh process instead.
+	go func() {
+		time.Sleep(15 * time.Second)
+		if a.isReady.Load() {
+			return
+		}
+		try, _ := strconv.Atoi(os.Getenv(retryEnv))
+		log.Printf("tray icon did not come up (attempt %d)", try+1)
+		windows.CloseHandle(a.mutex)
+		if exe, err := os.Executable(); err == nil && try < 5 {
+			cmd := exec.Command(exe, "tray", "--respawned")
+			cmd.Env = append(os.Environ(), retryEnv+"="+strconv.Itoa(try+1))
+			_ = cmd.Start()
+		}
+		os.Exit(1)
+	}()
+	systray.Run(a.ready, func() { log.Printf("tray exit") })
+}
+
+const retryEnv = "TRAY_RETRY"
+
+// openLog sends the log, the tray library's errors and any crash trace to
+// %LocalAppData%\<ID>\tray.log. The program has no console.
+func openLog() {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return
+	}
+	dir = filepath.Join(dir, brand.ID)
+	_ = os.MkdirAll(dir, 0o755)
+	path := filepath.Join(dir, "tray.log")
+	if fi, err := os.Stat(path); err == nil && fi.Size() > 256<<10 {
+		_ = os.Remove(path)
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	log.SetOutput(f)
+	_ = debug.SetCrashOutput(f, debug.CrashOptions{})
 }
 
 func (a *app) t() texts { return langs[a.lang] }
 
 func (a *app) ready() {
+	a.isReady.Store(true)
+	log.Printf("tray icon registered")
 	systray.SetIcon(iconOff)
 	a.enabled = systray.AddMenuItemCheckbox("", "", false)
 	a.restart = systray.AddMenuItem("", "")
@@ -178,6 +230,7 @@ func (a *app) ready() {
 	})
 
 	a.render()
+	log.Printf("menu built")
 	go a.loop()
 }
 
@@ -202,6 +255,14 @@ func (a *app) send(c, v string) (ipc.Response, bool) {
 		}
 	}
 	a.mu.Lock()
+	if (err == nil) != a.have || !a.logged {
+		a.logged = true
+		if err != nil {
+			log.Printf("service not reachable: %v", err)
+		} else {
+			log.Printf("service answered: version=%s enabled=%v running=%v preset=%s", resp.Status.Version, resp.Status.Enabled, resp.Status.Running, resp.Status.Preset)
+		}
+	}
 	a.have = err == nil
 	if err == nil {
 		a.st = resp.Status

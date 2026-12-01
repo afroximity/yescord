@@ -101,6 +101,14 @@ Section "${APP}"
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM goodbyedpi.exe'
   Pop $0
 
+  ; Hand-run setup: close the tray so the new one starts clean. A silent
+  ; update leaves it alone (see below); nobody is there to start it again.
+  ${IfNot} ${Silent}
+    nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ${EXE}'
+    Pop $0
+    Sleep 500
+  ${EndIf}
+
   ; A running tray keeps ${EXE} open. A running program can be renamed
   ; but not overwritten, so move it aside; the tray switches to the new
   ; version by itself and the leftover is deleted on the next service start.
