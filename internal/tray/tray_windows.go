@@ -44,6 +44,7 @@ type app struct {
 	respawned bool
 	isReady   atomic.Bool
 	logged    bool
+	drawn     string // what the menu currently shows
 	mutex     windows.Handle
 
 	enabled, restart         *systray.MenuItem
@@ -376,6 +377,14 @@ func (a *app) render() {
 	defer a.mu.Unlock()
 	t, st, ok := a.t(), a.st, a.have
 	on := ok && st.Running
+
+	// Touching an item rebuilds it, and Windows closes an open submenu when
+	// that happens. Only redraw when something actually changed.
+	key := fmt.Sprintf("%s|%v|%+v", a.lang, ok, st)
+	if key == a.drawn {
+		return
+	}
+	a.drawn = key
 
 	want := 2
 	if on {

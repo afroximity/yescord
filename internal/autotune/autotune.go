@@ -43,6 +43,7 @@ func Run(ctx context.Context, eng Engine, methods []presets.Method, prober Probe
 	base := prober(ctx)
 	out := Outcome{Baseline: probe.Score(base), Score: probe.Score(base)}
 	logf("autotune baseline score=%.1f blocked=%v", out.Baseline, probe.Blocked(base))
+	logf("  %s", probe.Detail(base))
 	if len(probe.Blocked(base)) == 0 {
 		out.NoBlock = true
 		return out, nil
@@ -63,6 +64,7 @@ func Run(ctx context.Context, eng Engine, methods []presets.Method, prober Probe
 		_ = eng.Stop()
 		sc := probe.Score(rs)
 		logf("autotune %s score=%.1f still-blocked=%v", m.ID, sc, probe.Blocked(rs))
+		logf("  %s", probe.Detail(rs))
 		if sc > out.Score {
 			out.Score, out.Method = sc, m.ID
 		}

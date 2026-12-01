@@ -6,7 +6,9 @@ package core
 import (
 	"context"
 	"errors"
+	"net"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -38,6 +40,7 @@ type Options struct {
 	Engine     Engine
 	Updater    Updater
 	Prober     autotune.Prober // nil: real network probe
+	Lookup     func(ctx context.Context, host, server string) ([]string, error)
 	Settle     time.Duration   // wait after engine start before probing
 	Watch      time.Duration   // watchdog interval
 	Logf       func(string, ...any)
@@ -72,6 +75,7 @@ func New(o Options) *Core {
 		o.Logf = func(string, ...any) {}
 	}
 	if o.Prober == nil {
+		o.Lookup = probe.Lookup
 		o.Prober = func(ctx context.Context) []probe.Result { return probe.Run(ctx, probe.Targets, 2) }
 	}
 	if o.Settle == 0 {
@@ -365,6 +369,7 @@ func (c *Core) startTune() string {
 		defer cancel()
 		c.op.Lock()
 		defer c.op.Unlock()
+		c.logDNS(ctx)
 		out, err := autotune.Run(ctx, tuneEngine{c}, presets.Methods, c.o.Prober, c.o.Settle, nil, c.o.Logf)
 		c.mu.Lock()
 		switch {
@@ -391,6 +396,22 @@ func (c *Core) startTune() string {
 }
 
 // ---- updates ----
+
+// logDNS records what the system resolver and each selectable server answer
+// for a blocked name with the engine stopped.
+func (c *Core) logDNS(ctx context.Context) {
+	if c.o.Lookup == nil {
+		return
+	}
+	const host = "discord.com"
+	_ = tuneEngine{c}.Stop()
+	addrs, err := c.o.Lookup(ctx, host, "")
+	c.o.Logf("dns system: %s -> %v %v", host, addrs, err)
+	for _, d := range presets.DNSServers {
+		addrs, err := c.o.Lookup(ctx, host, net.JoinHostPort(d.V4, strconv.Itoa(d.Port)))
+		c.o.Logf("dns %s: %s -> %v %v", d.ID, host, addrs, err)
+	}
+}
 
 func (c *Core) checkUpdate(ctx context.Context) error {
 	if c.o.Updater == nil {

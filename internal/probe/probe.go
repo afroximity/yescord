@@ -6,8 +6,10 @@ package probe
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -164,4 +166,34 @@ func Perfect(rs []Result) bool {
 		}
 	}
 	return len(rs) > 0
+}
+
+// Detail lists every host that failed with its pass count and last error, so
+// the log shows whether DNS, the TLS handshake or the response was at fault.
+func Detail(rs []Result) string {
+	var b strings.Builder
+	for _, r := range rs {
+		if r.Rate() == 1 {
+			continue
+		}
+		fmt.Fprintf(&b, "%s %d/%d (%s); ", r.Host, r.Pass, r.Total, r.Err)
+	}
+	if b.Len() == 0 {
+		return "all hosts reachable"
+	}
+	return b.String()
+}
+
+// Lookup resolves host through one DNS server ("" = the system's), bypassing
+// the OS cache. It is used to tell DNS blocking apart from DPI blocking.
+func Lookup(ctx context.Context, host, server string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	r := &net.Resolver{PreferGo: true}
+	if server != "" {
+		r.Dial = func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{Timeout: 4 * time.Second}).DialContext(ctx, network, server)
+		}
+	}
+	return r.LookupHost(ctx, host)
 }
