@@ -4,7 +4,8 @@ function Find-Adapter($guid) {
  Get-NetAdapter -IncludeHidden | Where-Object { $_.InterfaceGuid.ToString().Trim('{}') -eq $guid.Trim('{}') } | Select-Object -First 1
 }
 function Dns-Object($index,$family) {
- Get-DnsClientServerAddress -InterfaceIndex $index | Where-Object { [int]$_.AddressFamily -eq $family }
+ # Some hidden Up adapters have no IP/DNS interface (Hyper-V, tunnels).
+ Get-DnsClientServerAddress -InterfaceIndex $index -ErrorAction SilentlyContinue | Where-Object { [int]$_.AddressFamily -eq $family }
 }
 function Restore-Entry($e) {
  $a=Find-Adapter $e.Guid
