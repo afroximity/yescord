@@ -40,7 +40,8 @@ jobs:
           sc.exe query WinDivert
           "--- service log"; Get-Content "$env:ProgramData\Yescord\yescord.log" -ErrorAction SilentlyContinue
           "--- engine log"; Get-Content "$env:ProgramData\Yescord\engine.log" -ErrorAction SilentlyContinue
-          if (-not (Get-Process goodbyedpi -ErrorAction SilentlyContinue)) { Write-Error "engine is not running"; exit 1 }
+          if (-not (Get-Process goodbyedpi -ErrorAction SilentlyContinue)) { throw "engine is not running" }
+          exit 0
       - name: Tray
         shell: pwsh
         run: |
@@ -49,10 +50,15 @@ jobs:
           Start-Sleep 25
           Get-Process yescord | Format-Table Id, ProcessName, SessionId, StartTime
           "--- tray log"; Get-Content "$env:LOCALAPPDATA\Yescord\tray.log" -ErrorAction SilentlyContinue
-          $log = Get-Content "$env:LOCALAPPDATA\Yescord\tray.log" -Raw -ErrorAction SilentlyContinue
-          if ($log -notmatch 'service answered') { Write-Error "tray never talked to the service"; exit 1 }
-          if ($log -notmatch 'menu built') { Write-Error "tray icon/menu did not come up"; exit 1 }
-          if ($log -match 'systray error|panic|goroutine ') { Write-Error "tray reported an error"; exit 1 }
+          $log = "$(Get-Content "$env:LOCALAPPDATA\Yescord\tray.log" -Raw -ErrorAction SilentlyContinue)"
+          $trays = @(Get-Process yescord | Where-Object { $_.Id -ne (Get-CimInstance Win32_Service -Filter "Name='YescordSvc'").ProcessId })
+          "tray processes: $($trays.Count)"
+          if ($log -notmatch 'starting') { throw "tray did not start" }
+          if ($log -match 'systray error|panic|goroutine ') { throw "tray reported an error" }
+          if ($log -notmatch 'menu built') { throw "tray icon/menu did not come up" }
+          if ($log -notmatch 'service answered') { throw "tray never talked to the service" }
+          if ($trays.Count -ne 1) { throw "expected exactly one tray process" }
+          exit 0
       - name: Uninstall leaves nothing behind
         shell: pwsh
         run: |
@@ -62,4 +68,6 @@ jobs:
           $left = Get-Process yescord, goodbyedpi -ErrorAction SilentlyContinue
           $svc = Get-Service YescordSvc, WinDivert -ErrorAction SilentlyContinue
           Get-ChildItem "$env:ProgramFiles\Yescord" -Recurse -ErrorAction SilentlyContinue | Select-Object FullName
-          if ($left -or $svc) { Write-Error "processes or services left behind"; exit 1 }
+          if ($left -or $svc) { throw "processes or services left behind" }
+          if (Test-Path "$env:ProgramFiles\Yescord\yescord.exe") { throw "program files left behind" }
+          exit 0

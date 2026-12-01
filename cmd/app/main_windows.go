@@ -26,6 +26,9 @@ func main() {
 		cmd = os.Args[1]
 	}
 	has := func(flag string) bool {
+		if len(os.Args) < 3 {
+			return false
+		}
 		for _, a := range os.Args[2:] {
 			if a == flag {
 				return true
