@@ -97,6 +97,11 @@ Section "${APP}"
   ${If} ${FileExists} "$INSTDIR\${EXE}"
     nsExec::Exec '"$INSTDIR\${EXE}" stop'
     Pop $0
+    ${If} $0 != 0
+      MessageBox MB_ICONSTOP "$(SvcFailed)" /SD IDOK
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
   ${EndIf}
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM goodbyedpi.exe'
   Pop $0
@@ -123,6 +128,8 @@ Section "${APP}"
   File "..\vendor-bin\engine\goodbyedpi.exe"
   File "..\vendor-bin\engine\WinDivert.dll"
   File "..\vendor-bin\engine\WinDivert64.sys"
+  SetOutPath "$INSTDIR\dnscrypt"
+  File "..\vendor-bin\dnscrypt\dnscrypt-proxy.exe"
   SetOutPath "$INSTDIR\lists"
   File "..\lists\hosts.txt"
   SetOutPath "$INSTDIR\licenses"
@@ -168,6 +175,11 @@ Section "Uninstall"
   ; Stops and removes the service, the engine and the WinDivert driver.
   nsExec::Exec '"$INSTDIR\${EXE}" uninstall$R0'
   Pop $0
+  ${If} $0 != 0
+    MessageBox MB_ICONSTOP "$(SvcFailed)" /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ${EXE}'
   Pop $0
   Sleep 800
@@ -176,6 +188,7 @@ Section "Uninstall"
   DeleteRegKey HKLM "${UNINST_KEY}"
   Delete "$SMPROGRAMS\${APP}.lnk"
   RMDir /r "$INSTDIR\engine"
+  RMDir /r "$INSTDIR\dnscrypt"
   RMDir /r "$INSTDIR\lists"
   RMDir /r "$INSTDIR\licenses"
   Delete "$INSTDIR\${EXE}"

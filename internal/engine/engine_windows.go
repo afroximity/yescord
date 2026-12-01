@@ -24,8 +24,10 @@ const Exe = "goodbyedpi.exe"
 
 // Proc implements core.Engine.
 type Proc struct {
-	Dir     string // contains goodbyedpi.exe, WinDivert.dll, WinDivert64.sys
-	LogPath string
+	Dir      string // contains goodbyedpi.exe, WinDivert.dll, WinDivert64.sys
+	LogPath  string
+	Binary   string
+	NoDriver bool // DNS child must never unload the DPI driver
 
 	mu   sync.Mutex
 	cmd  *exec.Cmd
@@ -59,7 +61,11 @@ func (p *Proc) Start(args []string) error {
 	if p.alive() {
 		return errors.New("engine already running")
 	}
-	cmd := exec.Command(filepath.Join(p.Dir, Exe), args...)
+	binary := p.Binary
+	if binary == "" {
+		binary = Exe
+	}
+	cmd := exec.Command(filepath.Join(p.Dir, binary), args...)
 	cmd.Dir = p.Dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 	if p.LogPath != "" {
@@ -77,7 +83,7 @@ func (p *Proc) Start(args []string) error {
 	p.cmd, p.done = cmd, done
 	select {
 	case <-done:
-		return fmt.Errorf("%s exited right away: %v", Exe, cmd.ProcessState)
+		return fmt.Errorf("%s exited right away: %v", binary, cmd.ProcessState)
 	case <-time.After(1200 * time.Millisecond):
 		return nil
 	}
@@ -97,7 +103,7 @@ func (p *Proc) Stop() error {
 		}
 	}
 	p.cmd = nil
-	if was {
+	if was && !p.NoDriver {
 		StopDriver()
 	}
 	return nil

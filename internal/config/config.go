@@ -23,7 +23,7 @@ type Config struct {
 func Default() Config {
 	return Config{
 		Enabled:    true,
-		Preset:     "tt",
+		Preset:     presets.DefaultMethod,
 		DNS:        presets.DefaultDNS,
 		Scope:      presets.ScopeAll,
 		AutoUpdate: true,
@@ -44,6 +44,18 @@ func (c *Config) Sanitize() {
 	}
 	if _, ok := presets.FindMethod(c.AutoMethod); !ok {
 		c.AutoMethod = ""
+	}
+	if c.DNS == "doh-cloudflare" || c.DNS == "yandex" || c.DNS == "adguard" || c.DNS == "opendns" {
+		c.DNS = presets.DefaultDNS
+	}
+	if c.DNS == "doh-quad9" {
+		c.DNS = "quad9"
+	}
+	if c.DNS == "doh-google" {
+		c.DNS = "google"
+	}
+	if c.Preset == "turknet" || c.Preset == "kablonet" {
+		c.Preset = "mode5"
 	}
 	if _, ok := presets.FindDNS(c.DNS); !ok && c.DNS != presets.DNSOff {
 		c.DNS = d.DNS

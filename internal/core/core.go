@@ -6,9 +6,8 @@ package core
 import (
 	"context"
 	"errors"
-	"net"
 	"path/filepath"
-	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +27,12 @@ type Engine interface {
 	Running() bool
 }
 
+type DNSManager interface {
+	Set(id string) error
+	Stop() error
+	Running() bool
+}
+
 // Updater finds and installs updates.
 type Updater interface {
 	Check(ctx context.Context, current string) (*update.Manifest, error)
@@ -38,6 +43,7 @@ type Options struct {
 	InstallDir string
 	DataDir    string
 	Engine     Engine
+	DNS        DNSManager
 	Updater    Updater
 	Prober     autotune.Prober // nil: real network probe
 	Lookup     func(ctx context.Context, host, server string) ([]string, error)
@@ -51,19 +57,21 @@ const maxEngineFailures = 5
 type Core struct {
 	o Options
 
-	mu         sync.Mutex // guards everything below
-	cfg        config.Config
-	suspended  bool
-	closed     bool
-	tuning     bool
-	tuneCancel context.CancelFunc
-	tuneSeq    int
-	tuneResult string
-	failures   int
-	updVersion string
-	updM       *update.Manifest
-	updating   bool
-	updErr     string
+	mu          sync.Mutex // guards everything below
+	cfg         config.Config
+	suspended   bool
+	closed      bool
+	tuning      bool
+	tuneCancel  context.CancelFunc
+	tuneSeq     int
+	tuneResult  string
+	failures    int
+	updVersion  string
+	updM        *update.Manifest
+	updating    bool
+	updErr      string
+	dnsErr      string
+	appliedArgs string
 
 	op   sync.Mutex // serializes engine start/stop sequences
 	stop chan struct{}
@@ -106,6 +114,11 @@ func (c *Core) Shutdown() {
 	c.op.Lock()
 	if err := c.o.Engine.Stop(); err != nil {
 		c.o.Logf("engine stop: %v", err)
+	}
+	if c.o.DNS != nil {
+		if err := c.o.DNS.Stop(); err != nil {
+			c.o.Logf("DNS restore: %v", err)
+		}
 	}
 	c.op.Unlock()
 	c.wg.Wait()
@@ -155,13 +168,35 @@ func (c *Core) applyLocked() {
 		return
 	}
 	want := c.cfg.Enabled && !c.suspended && !c.closed
+	dnsWant := !c.suspended && !c.closed && c.cfg.DNS != presets.DNSOff
+	dnsID := c.cfg.DNS
 	_, margs := c.methodArgs()
 	args := presets.Args(margs, c.cfg.DNS, c.cfg.Scope, c.lists())
 	c.mu.Unlock()
 
+	if c.o.DNS != nil {
+		var err error
+		if dnsWant {
+			err = c.o.DNS.Set(dnsID)
+		} else {
+			err = c.o.DNS.Stop()
+		}
+		c.mu.Lock()
+		c.dnsErr = ""
+		if err != nil {
+			c.dnsErr = err.Error()
+			c.o.Logf("DNS: %v", err)
+		}
+		c.mu.Unlock()
+	}
+	key := strings.Join(args, "\x00")
+	if want && c.o.Engine.Running() && c.appliedArgs == key {
+		return
+	}
 	if err := c.o.Engine.Stop(); err != nil {
 		c.o.Logf("engine stop: %v", err)
 	}
+	c.appliedArgs = ""
 	if !want {
 		return
 	}
@@ -169,12 +204,14 @@ func (c *Core) applyLocked() {
 		c.o.Logf("engine start %v: %v", args, err)
 		return
 	}
+	c.appliedArgs = key
 	c.o.Logf("engine started: %v", args)
 }
 
 // watchdog restarts a crashed engine, giving up after repeated failures until
 // the next command.
 func (c *Core) watchdog() {
+	lastDNSCheck := time.Now()
 	t := time.NewTicker(c.o.Watch)
 	defer t.Stop()
 	for {
@@ -184,9 +221,16 @@ func (c *Core) watchdog() {
 		case <-t.C:
 		}
 		c.mu.Lock()
+
+		dnsWant := c.cfg.DNS != presets.DNSOff && !c.suspended && !c.tuning
 		want := c.cfg.Enabled && !c.suspended && !c.tuning
 		tries := c.failures
 		c.mu.Unlock()
+		if dnsWant && c.o.DNS != nil && (!c.o.DNS.Running() || time.Since(lastDNSCheck) > 30*time.Second) && c.op.TryLock() {
+			lastDNSCheck = time.Now()
+			c.applyLocked()
+			c.op.Unlock()
+		}
 		if !want || c.o.Engine.Running() {
 			if want && tries != 0 {
 				c.mu.Lock()
@@ -221,6 +265,8 @@ func (c *Core) status() ipc.Status {
 		Preset:        c.cfg.Preset,
 		Method:        id,
 		DNS:           c.cfg.DNS,
+		DNSRunning:    c.o.DNS != nil && c.o.DNS.Running(),
+		DNSError:      c.dnsErr,
 		Scope:         c.cfg.Scope,
 		HasCustom:     cerr == nil,
 		AutoUpdate:    c.cfg.AutoUpdate,
@@ -236,6 +282,11 @@ func (c *Core) status() ipc.Status {
 // Handle executes one tray command.
 func (c *Core) Handle(req ipc.Request) ipc.Response {
 	err := c.handle(req)
+	if req.Cmd == ipc.CmdSetDNS && err == "" {
+		c.mu.Lock()
+		err = c.dnsErr
+		c.mu.Unlock()
+	}
 	resp := ipc.Response{OK: err == "", Error: err, Status: c.status()}
 	return resp
 }
@@ -263,6 +314,9 @@ func (c *Core) handle(req ipc.Request) string {
 		c.cancelTune()
 		return change(func() string { c.cfg.Enabled = false; return "" })
 	case ipc.CmdRestart:
+		c.op.Lock()
+		c.appliedArgs = ""
+		c.op.Unlock()
 		return change(func() string { return "" })
 	case ipc.CmdSuspend:
 		c.cancelTune()
@@ -353,13 +407,27 @@ func (t tuneEngine) StartMethod(m presets.Method) error {
 }
 func (t tuneEngine) Stop() error { return t.c.o.Engine.Stop() }
 
+func (c *Core) applyDNSForTune() {
+	if c.o.DNS == nil {
+		return
+	}
+	c.mu.Lock()
+	id := c.cfg.DNS
+	c.mu.Unlock()
+	if id != presets.DNSOff {
+		if err := c.o.DNS.Set(id); err != nil {
+			c.o.Logf("DNS before auto: %v", err)
+		}
+	}
+}
+
 func (c *Core) startTune() string {
 	c.mu.Lock()
 	if c.tuning {
 		c.mu.Unlock()
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	c.tuning, c.tuneCancel = true, cancel
 	c.mu.Unlock()
 
@@ -369,6 +437,7 @@ func (c *Core) startTune() string {
 		defer cancel()
 		c.op.Lock()
 		defer c.op.Unlock()
+		c.applyDNSForTune()
 		c.logDNS(ctx)
 		out, err := autotune.Run(ctx, tuneEngine{c}, presets.Methods, c.o.Prober, c.o.Settle, nil, c.o.Logf)
 		c.mu.Lock()
@@ -408,8 +477,7 @@ func (c *Core) logDNS(ctx context.Context) {
 	addrs, err := c.o.Lookup(ctx, host, "")
 	c.o.Logf("dns system: %s -> %v %v", host, addrs, err)
 	for _, d := range presets.DNSServers {
-		addrs, err := c.o.Lookup(ctx, host, net.JoinHostPort(d.V4, strconv.Itoa(d.Port)))
-		c.o.Logf("dns %s: %s -> %v %v", d.ID, host, addrs, err)
+		_ = d // upstreams are now encrypted; never probe plaintext fallbacks here.
 	}
 }
 

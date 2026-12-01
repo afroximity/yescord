@@ -21,7 +21,12 @@ jobs:
           command -v makensis || choco install nsis -y --no-progress
           export PATH="$PATH:/c/Program Files (x86)/NSIS"
           ./build.sh
+          GOOS=windows go build -o build/control.exe ./tools/control
           ls -la dist
+      - name: Save original DNS
+        shell: pwsh
+        run: |
+          Get-DnsClientServerAddress | Sort-Object InterfaceIndex,AddressFamily | Select-Object InterfaceIndex,AddressFamily,ServerAddresses | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP\dns-before.json"
       - name: Install silently
         shell: pwsh
         run: |
@@ -33,7 +38,13 @@ jobs:
       - name: Service and engine
         shell: pwsh
         run: |
-          Start-Sleep 8
+          for ($i=0;$i -lt 30;$i++) {
+            try { $state = (& .\build\control.exe status | ConvertFrom-Json).status; if ($state.running -and $state.dns_running) { break } } catch {}
+            Start-Sleep 2
+          }
+          if (-not $state.dns_running) { Get-Content "$env:ProgramData\Yescord\dnscrypt.log" -ErrorAction SilentlyContinue; throw "Encrypted DNS did not start" }
+          "--- bundle status"; $state | ConvertTo-Json
+          Get-DnsClientServerAddress | Format-Table
           sc.exe query YescordSvc
           sc.exe qc YescordSvc
           Get-Process yescord, goodbyedpi -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, SessionId
@@ -52,6 +63,58 @@ jobs:
           }
           if ($bad) { throw "$bad network checks failed while the engine was running" }
           exit 0
+      - name: Independent controls and recovery
+        shell: pwsh
+        run: |
+          function Control($cmd,$value) {
+            $out = & .\build\control.exe $cmd $value
+            if ($LASTEXITCODE -ne 0) { throw "control $cmd $value failed: $out" }
+            $r = $out | ConvertFrom-Json
+            if (-not $r.ok) { throw $out }
+            return $r.status
+          }
+          function CheckNet {
+            Resolve-DnsName example.com -DnsOnly -ErrorAction Stop | Out-Host
+            curl.exe -s -o NUL -m 15 -w '%{http_code}' https://www.google.com/
+            if ($LASTEXITCODE -ne 0) { throw 'HTTPS failed' }
+          }
+          $dnsPid = (Get-Process dnscrypt-proxy).Id
+          $s = Control set_preset superonline
+          if ($s.method -ne 'mode1') { throw 'Wrong Superonline method' }
+          $s = Control set_preset mode2
+          if ($s.preset -ne 'mode2' -or (Get-Process dnscrypt-proxy).Id -ne $dnsPid) { throw 'Manual method did not replace profile / restarted DNS' }
+          $s = Control disable
+          if ($s.running -or -not $s.dns_running) { throw 'DPI off also disabled DNS' }
+          CheckNet
+          $s = Control set_dns off
+          if ($s.dns_running -or $s.running) { throw 'DNS off changed DPI' }
+          if (Test-Path "$env:ProgramData\Yescord\dns-backup.json") { throw 'DNS journal not restored' }
+          $s = Control enable
+          if (-not $s.running -or $s.dns_running) { throw 'DPI on enabled DNS' }
+          CheckNet
+          $s = Control set_dns cloudflare
+          if (-not $s.dns_running) { throw 'DNS on failed' }
+          $s = Control set_preset mode1
+          # DNS child crash: watchdog restores old adapter state then starts fresh.
+          Stop-Process -Name dnscrypt-proxy -Force
+          Start-Sleep 20
+          $s = Control status
+          if (-not $s.dns_running) { throw 'DNS child did not recover' }
+          CheckNet
+          # Exit semantics: both off, original DNS restored, no driver.
+          $s = Control suspend
+          if ($s.running -or $s.dns_running) { throw 'Suspend left a component running' }
+          if (Test-Path "$env:ProgramData\Yescord\dns-backup.json") { throw 'Suspend did not restore DNS' }
+          CheckNet
+          $s = Control resume
+          if (-not $s.running -or -not $s.dns_running) { throw 'Resume failed' }
+          # Service crash: job closes children; SCM restarts and replays journal.
+          $servicePid = (Get-CimInstance Win32_Service -Filter "Name='YescordSvc'").ProcessId
+          Stop-Process -Id $servicePid -Force
+          Start-Sleep 25
+          $s = Control status
+          if (-not $s.running -or -not $s.dns_running) { throw 'Service crash recovery failed' }
+          CheckNet
       - name: Tray
         shell: pwsh
         run: |
@@ -75,9 +138,12 @@ jobs:
           $p = Start-Process "$env:ProgramFiles\Yescord\uninstall.exe" -ArgumentList '/S' -Wait -PassThru
           Start-Sleep 6
           sc.exe query YescordSvc; sc.exe query WinDivert
-          $left = Get-Process yescord, goodbyedpi -ErrorAction SilentlyContinue
+          $left = Get-Process yescord, goodbyedpi, dnscrypt-proxy -ErrorAction SilentlyContinue
           $svc = Get-Service YescordSvc, WinDivert -ErrorAction SilentlyContinue
           Get-ChildItem "$env:ProgramFiles\Yescord" -Recurse -ErrorAction SilentlyContinue | Select-Object FullName
+          $after = Get-DnsClientServerAddress | Sort-Object InterfaceIndex,AddressFamily | Select-Object InterfaceIndex,AddressFamily,ServerAddresses | ConvertTo-Json -Depth 5
+          $before = Get-Content "$env:RUNNER_TEMP\dns-before.json" -Raw
+          if ($after.Trim() -ne $before.Trim()) { $before; $after; throw 'Original DNS settings not restored' }
           if ($left -or $svc) { throw "processes or services left behind" }
           if (Test-Path "$env:ProgramFiles\Yescord\yescord.exe") { throw "program files left behind" }
           exit 0

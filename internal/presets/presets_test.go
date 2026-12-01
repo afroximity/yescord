@@ -41,7 +41,7 @@ func TestDataIsConsistent(t *testing.T) {
 
 func TestResolve(t *testing.T) {
 	cases := []struct{ preset, auto, want string }{
-		{"superonline", "", "mode5"},
+		{"superonline", "", "mode1"},
 		{"mode9", "ttl3", "mode9"},
 		{"auto", "ttl3", "ttl3"},
 		{"auto", "", DefaultMethod},
@@ -58,7 +58,7 @@ func TestResolve(t *testing.T) {
 func TestArgs(t *testing.T) {
 	m, _ := FindMethod("ttl5")
 	got := strings.Join(Args(m.Args, "yandex", ScopeAll, []string{"x.txt"}), " ")
-	want := "-5 --set-ttl 5 --dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253"
+	want := "-5 --set-ttl 5"
 	if got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -69,7 +69,7 @@ func TestArgs(t *testing.T) {
 }
 
 func TestParseCustom(t *testing.T) {
-	for _, ok := range []string{"-5", "-9 --set-ttl 4 --max-payload 1200", "--dns-addr 2a02:6b8::feed:0ff -q"} {
+	for _, ok := range []string{"-5", "-9 --set-ttl 4 --max-payload 1200"} {
 		if _, err := ParseCustom(ok); err != nil {
 			t.Errorf("%q rejected: %v", ok, err)
 		}

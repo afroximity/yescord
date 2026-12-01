@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/afroximity/yescord/internal/brand"
+	"github.com/afroximity/yescord/internal/dnsproxy"
 	"github.com/afroximity/yescord/internal/engine"
 )
 
@@ -142,11 +143,11 @@ func Stop() error {
 		return nil // not installed
 	}
 	defer s.Close()
-	if !engine.WaitStopped(s, 25*time.Second) {
+	if !engine.WaitStopped(s, 65*time.Second) {
 		return errors.New("service did not stop")
 	}
 	engine.StopDriver()
-	return nil
+	return (&dnsproxy.Manager{DataDir: DataDir()}).Recover()
 }
 
 // Uninstall stops and deletes the service. purge also removes the data dir.
@@ -156,7 +157,17 @@ func Uninstall(purge bool) error {
 		return err
 	}
 	defer m.Disconnect()
-	engine.StopAndDelete(m, brand.Service(), 25*time.Second)
+	if s, e := m.OpenService(brand.Service()); e == nil {
+		if !engine.WaitStopped(s, 65*time.Second) {
+			s.Close()
+			return errors.New("service did not stop; DNS not removed")
+		}
+		s.Close()
+	}
+	if err := (&dnsproxy.Manager{DataDir: DataDir()}).Recover(); err != nil {
+		return err
+	}
+	engine.StopAndDelete(m, brand.Service(), 5*time.Second)
 	engine.StopDriver()
 	if purge {
 		_ = os.RemoveAll(DataDir())

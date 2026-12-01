@@ -39,6 +39,8 @@ type Status struct {
 	Preset     string `json:"preset"`
 	Method     string `json:"method"`
 	DNS        string `json:"dns"`
+	DNSRunning bool   `json:"dns_running"`
+	DNSError   string `json:"dns_error,omitempty"`
 	Scope      string `json:"scope"`
 	HasCustom  bool   `json:"has_custom"`
 	AutoUpdate bool   `json:"auto_update"`

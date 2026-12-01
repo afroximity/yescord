@@ -14,6 +14,7 @@ import (
 
 	"github.com/afroximity/yescord/internal/brand"
 	"github.com/afroximity/yescord/internal/core"
+	"github.com/afroximity/yescord/internal/dnsproxy"
 	"github.com/afroximity/yescord/internal/engine"
 	"github.com/afroximity/yescord/internal/ipc"
 	"github.com/afroximity/yescord/internal/update"
@@ -35,7 +36,13 @@ func (handler) Execute(_ []string, r <-chan svc.ChangeRequest, s chan<- svc.Stat
 	logger.Printf("service %s starting", version.Version)
 	CleanupOldExe()
 
+	dns := &dnsproxy.Manager{Dir: filepath.Join(InstallDir(), "dnscrypt"), DataDir: data}
+	if err := dns.Recover(); err != nil {
+		logger.Printf("DNS recovery: %v", err)
+		return true, 1
+	}
 	c := core.New(core.Options{
+		DNS:        dns,
 		InstallDir: InstallDir(),
 		DataDir:    data,
 		Engine:     &engine.Proc{Dir: filepath.Join(InstallDir(), "engine"), LogPath: filepath.Join(data, "engine.log")},
@@ -56,7 +63,7 @@ func (handler) Execute(_ []string, r <-chan svc.ChangeRequest, s chan<- svc.Stat
 		case svc.Interrogate:
 			s <- req.CurrentStatus
 		case svc.Stop, svc.Shutdown:
-			s <- svc.Status{State: svc.StopPending, WaitHint: 15000}
+			s <- svc.Status{State: svc.StopPending, WaitHint: 60000}
 			ln.Close()
 			c.Shutdown()
 			logger.Printf("service stopped")

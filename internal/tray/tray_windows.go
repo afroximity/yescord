@@ -138,17 +138,17 @@ func (a *app) ready() {
 	systray.AddSeparator()
 
 	a.preset = systray.AddMenuItem("", "")
-	a.auto = a.preset.AddSubMenuItemCheckbox("", "", false)
+	a.auto = systray.AddMenuItemCheckbox("", "", false)
 	a.isps = map[string]*systray.MenuItem{}
 	for _, i := range presets.ISPs {
 		a.isps[i.ID] = a.preset.AddSubMenuItemCheckbox(i.Name, "", false)
 	}
-	a.methods = a.preset.AddSubMenuItem("", "")
+	a.methods = systray.AddMenuItem("", "")
 	a.meths = map[string]*systray.MenuItem{}
 	for _, m := range presets.Methods {
 		a.meths[m.ID] = a.methods.AddSubMenuItemCheckbox(m.Label(), "", false)
 	}
-	a.custom = a.preset.AddSubMenuItemCheckbox("", "", false)
+	a.custom = a.methods.AddSubMenuItemCheckbox("", "", false)
 	a.custom.Hide()
 
 	a.dns = systray.AddMenuItem("", "")
@@ -270,6 +270,10 @@ func (a *app) send(c, v string) (ipc.Response, bool) {
 	}
 	a.mu.Unlock()
 	a.render()
+	if err == nil && !resp.OK && c != ipc.CmdStatus {
+		go msgBox(a.t().SettingFailed)
+		log.Printf("command %s failed: %s", c, resp.Error)
+	}
 	if err == nil {
 		a.afterStatus(resp.Status)
 	}
@@ -376,7 +380,7 @@ func (a *app) render() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	t, st, ok := a.t(), a.st, a.have
-	on := ok && st.Running
+	on := ok && (st.Running || st.DNSRunning)
 
 	// Touching an item rebuilds it, and Windows closes an open submenu when
 	// that happens. Only redraw when something actually changed.
@@ -405,11 +409,14 @@ func (a *app) render() {
 	}
 
 	a.enabled.SetTitle(t.Enabled)
-	check(a.enabled, ok && st.Enabled)
+	check(a.enabled, ok && st.Running)
 	a.restart.SetTitle(t.Restart)
 	able(ok && st.Enabled && !st.Tuning, a.restart)
 
 	a.preset.SetTitle(t.Preset)
+	if p, found := presets.FindISP(st.Preset); found {
+		a.preset.SetTitle(t.Preset + ": " + p.Name)
+	}
 	if st.Tuning {
 		a.auto.SetTitle(t.AutoBusy)
 	} else {
@@ -420,8 +427,11 @@ func (a *app) render() {
 		check(it, st.Preset == id)
 	}
 	a.methods.SetTitle(t.Methods)
+	if m, found := presets.FindMethod(st.Preset); found {
+		a.methods.SetTitle(t.Methods + ": " + m.Label())
+	}
 	for id, it := range a.meths {
-		check(it, st.Preset != presets.PresetCustom && st.Method == id)
+		check(it, st.Preset == id)
 	}
 	a.custom.SetTitle(t.Custom)
 	check(a.custom, st.Preset == presets.PresetCustom)
@@ -432,8 +442,11 @@ func (a *app) render() {
 	}
 
 	a.dns.SetTitle(t.DNS)
+	if d, found := presets.FindDNS(st.DNS); found && st.DNSRunning {
+		a.dns.SetTitle(t.DNS + ": " + d.Name)
+	}
 	for id, it := range a.dnsItems {
-		check(it, st.DNS == id)
+		check(it, st.DNS == id && st.DNSRunning)
 	}
 	a.dnsOff.SetTitle(t.Off)
 	check(a.dnsOff, st.DNS == presets.DNSOff)
@@ -463,7 +476,7 @@ func (a *app) render() {
 	a.exit.SetTitle(t.Exit)
 
 	// Settings need the service; while Auto runs they wait for it to finish.
-	able(ok && !st.Tuning, a.preset, a.dns, a.scope)
+	able(ok && !st.Tuning, a.auto, a.preset, a.methods, a.dns, a.scope)
 	able(ok, a.enabled, a.autoUpdate)
 }
 

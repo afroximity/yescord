@@ -72,10 +72,10 @@ func do(t *testing.T, c *Core, cmd, val string) ipc.Status {
 func TestLifecycle(t *testing.T) {
 	c, f := newCore(t, Options{})
 	st := do(t, c, ipc.CmdStatus, "")
-	if !st.Running || !st.Enabled || st.Preset != "tt" || st.Method != "ttl5" {
+	if !st.Running || !st.Enabled || st.Preset != "mode1" || st.Method != "mode1" {
 		t.Fatalf("fresh install should run the default: %+v", st)
 	}
-	if got, want := f.cmdline(), "-5 --set-ttl 5 --dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253"; got != want {
+	if got, want := f.cmdline(), "-1"; got != want {
 		t.Fatalf("args %q", got)
 	}
 
@@ -107,7 +107,7 @@ func TestLifecycle(t *testing.T) {
 	st = do(t, c, ipc.CmdSetPreset, "superonline")
 	do(t, c, ipc.CmdSetDNS, "off")
 	do(t, c, ipc.CmdSetScope, "list")
-	if got := f.cmdline(); st.Method != "mode5" || got != "-5 --blacklist "+filepath.Join("INST", "lists", "hosts.txt")+" --blacklist "+filepath.Join(c.o.DataDir, "userlist.txt") {
+	if got := f.cmdline(); st.Method != "mode1" || got != "-1 --blacklist "+filepath.Join("INST", "lists", "hosts.txt")+" --blacklist "+filepath.Join(c.o.DataDir, "userlist.txt") {
 		t.Fatalf("method=%s args=%q", st.Method, got)
 	}
 	n = f.starts
@@ -161,7 +161,7 @@ func TestAutotune(t *testing.T) {
 	var f *fakeEngine
 	prober := func(context.Context) []probe.Result {
 		line := f.cmdline()
-		open := f.Running() && strings.HasPrefix(line, "-9 --dns") // only mode9 works here
+		open := f.Running() && line == "-9" // only mode9 works here
 		r := probe.Result{Target: probe.Target{Host: "discord.com"}, Total: 4}
 		if open {
 			r.Pass = 4
@@ -190,7 +190,7 @@ func TestAutotune(t *testing.T) {
 	if st.Tuning || st.TuneSeq != 1 || st.TuneResult != ipc.TuneOK || st.Preset != "auto" || st.Method != "mode9" || !st.Running {
 		t.Fatalf("after tune: %+v", st)
 	}
-	if got := f.cmdline(); !strings.HasPrefix(got, "-9 --dns-addr 9.9.9.9") || !strings.Contains(got, "--blacklist") {
+	if got := f.cmdline(); !strings.HasPrefix(got, "-9 --blacklist") || !strings.Contains(got, "--blacklist") {
 		t.Fatalf("winner should run with the user's dns and scope, got %q", got)
 	}
 }

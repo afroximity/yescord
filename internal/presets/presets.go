@@ -5,7 +5,6 @@ package presets
 import (
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -35,13 +34,16 @@ const fakeHello = "160301FFFF01FFFFFF0303594F5552204144564552544953454D454E54204
 // Methods are listed in the order Auto tries them.
 // ttl5/ttl3/mode5/mode9 are the GoodbyeDPI-Turkey set, fake is Yescord 1.x.
 var Methods = []Method{
+	{ID: "mode1", Args: []string{"-1"}},
+	{ID: "mode2", Args: []string{"-2"}},
+	{ID: "mode4", Args: []string{"-4"}},
 	{ID: "ttl5", Args: []string{"-5", "--set-ttl", "5"}},
 	{ID: "mode5", Args: []string{"-5"}},
-	{ID: "mode9", Args: []string{"-9"}},
 	{ID: "ttl3", Args: []string{"--set-ttl", "3"}},
+	{ID: "mode9", Args: []string{"-9"}},
 	{ID: "fake", Args: []string{"-9", "--fake-gen", "5", "--fake-from-hex", fakeHello}},
-	{ID: "mode7", Args: []string{"-7"}},
 	{ID: "mode6", Args: []string{"-6"}},
+	{ID: "mode7", Args: []string{"-7"}},
 }
 
 // ISP maps a Turkish provider to the methods worth trying, best first.
@@ -54,32 +56,26 @@ type ISP struct {
 // ISPs: Türk Telekom and Superonline follow GoodbyeDPI-Turkey (default script
 // and its "superonline" alternatives). The others start from the general
 // Turkey default until field reports say otherwise.
+// Starting profiles, not ISP compatibility guarantees. A manual method
+// replaces the selected profile; DNS is always an independent setting.
 var ISPs = []ISP{
-	{ID: "tt", Name: "Türk Telekom", Methods: []string{"ttl5", "mode5", "mode9", "ttl3"}},
-	{ID: "superonline", Name: "Turkcell Superonline", Methods: []string{"mode5", "ttl3", "mode9", "ttl5"}},
-	{ID: "vodafone", Name: "Vodafone", Methods: []string{"ttl5", "mode5", "mode9", "ttl3"}},
-	{ID: "turknet", Name: "TurkNet", Methods: []string{"ttl5", "mode5", "mode9", "ttl3"}},
-	{ID: "kablonet", Name: "Türksat Kablonet", Methods: []string{"ttl5", "mode5", "mode9", "ttl3"}},
+	{ID: "tt", Name: "Türk Telekom", Methods: []string{"ttl5", "mode5", "mode9"}},
+	{ID: "superonline", Name: "Superonline", Methods: []string{"mode1", "mode2", "mode5"}},
+	{ID: "vodafone", Name: "Vodafone", Methods: []string{"mode5", "ttl5", "mode9"}},
 }
 
-// DNS is a resolver GoodbyeDPI redirects plain DNS to. Non-standard ports
-// dodge ISPs that hijack port 53.
 type DNS struct {
-	ID   string
-	Name string
-	V4   string
-	V6   string
-	Port int
+	ID, Name string
+	Stamps   []string
 }
 
 const DNSOff = "off"
 
 var DNSServers = []DNS{
-	{ID: "yandex", Name: "Yandex (77.88.8.8:1253)", V4: "77.88.8.8", V6: "2a02:6b8::feed:0ff", Port: 1253},
-	{ID: "quad9", Name: "Quad9 (9.9.9.9:9953)", V4: "9.9.9.9", V6: "2620:fe::fe", Port: 9953},
-	{ID: "adguard", Name: "AdGuard (94.140.14.140:5353)", V4: "94.140.14.140", V6: "2a10:50c0::1:ff", Port: 5353},
-	{ID: "opendns", Name: "OpenDNS (208.67.222.222:5353)", V4: "208.67.222.222", V6: "2620:119:35::35", Port: 5353},
-	{ID: "cloudflare", Name: "Cloudflare (1.1.1.1:53)", V4: "1.1.1.1", V6: "2606:4700:4700::1111", Port: 53},
+	{ID: "cloudflare", Name: "Cloudflare · DoH", Stamps: []string{"sdns://AgcAAAAAAAAABzEuMC4wLjEAEmRucy5jbG91ZGZsYXJlLmNvbQovZG5zLXF1ZXJ5", "sdns://AgcAAAAAAAAABzEuMC4wLjEABzEuMC4wLjEKL2Rucy1xdWVyeQ"}},
+	{ID: "quad9", Name: "Quad9 · DoH", Stamps: []string{"sdns://AgMAAAAAAAAABzkuOS45LjkgsBkgdEu7dsmrBT4B4Ht-BQ5HPSD3n3vqQ1-v5DydJC8SZG5zOS5xdWFkOS5uZXQ6NDQzCi9kbnMtcXVlcnk", "sdns://AgMAAAAAAAAADTE0OS4xMTIuMTEyLjkgsBkgdEu7dsmrBT4B4Ht-BQ5HPSD3n3vqQ1-v5DydJC8SZG5zOS5xdWFkOS5uZXQ6NDQzCi9kbnMtcXVlcnk"}},
+	{ID: "google", Name: "Google · DoH", Stamps: []string{"sdns://AgUAAAAAAAAABzguOC44LjggalBisNF41VbxY7E7Gw8ZQ10CWIKRzHVYnf7m6xHI1cMHOC44LjguOAovZG5zLXF1ZXJ5", "sdns://AgUAAAAAAAAABzguOC40LjQgalBisNF41VbxY7E7Gw8ZQ10CWIKRzHVYnf7m6xHI1cMHOC44LjQuNAovZG5zLXF1ZXJ5"}},
+	{ID: "quad9-dnscrypt", Name: "Quad9 · DNSCrypt", Stamps: []string{"sdns://AQMAAAAAAAAADDkuOS45Ljk6ODQ0MyBnyEe4yHWM0SAkVUO-dWdG3zTfHYTAC4xHA2jfgh2GPhkyLmRuc2NyeXB0LWNlcnQucXVhZDkubmV0", "sdns://AQMAAAAAAAAAEjE0OS4xMTIuMTEyLjk6ODQ0MyBnyEe4yHWM0SAkVUO-dWdG3zTfHYTAC4xHA2jfgh2GPhkyLmRuc2NyeXB0LWNlcnQucXVhZDkubmV0"}},
 }
 
 const (
@@ -89,8 +85,8 @@ const (
 	PresetAuto   = "auto"
 	PresetCustom = "custom"
 
-	DefaultMethod = "ttl5"
-	DefaultDNS    = "yandex"
+	DefaultMethod = "mode1"
+	DefaultDNS    = "cloudflare"
 )
 
 func FindMethod(id string) (Method, bool) {
@@ -150,10 +146,6 @@ func Resolve(preset, autoMethod string) string {
 // Args builds the full GoodbyeDPI command line.
 func Args(methodArgs []string, dnsID, scope string, lists []string) []string {
 	out := append([]string{}, methodArgs...)
-	if d, ok := FindDNS(dnsID); ok {
-		p := strconv.Itoa(d.Port)
-		out = append(out, "--dns-addr", d.V4, "--dns-port", p, "--dnsv6-addr", d.V6, "--dnsv6-port", p)
-	}
 	if scope == ScopeList {
 		for _, l := range lists {
 			out = append(out, "--blacklist", l)
@@ -179,8 +171,8 @@ func ParseCustom(s string) ([]string, error) {
 		if !customTok.MatchString(t) || len(t) > 600 {
 			return nil, fmt.Errorf("bad argument %q", t)
 		}
-		if strings.HasPrefix(t, "--blacklist") {
-			return nil, fmt.Errorf("--blacklist is set from the menu")
+		if strings.HasPrefix(t, "--dns") || strings.HasPrefix(t, "--blacklist") {
+			return nil, fmt.Errorf("DNS and lists are set from their own menu")
 		}
 	}
 	if !strings.HasPrefix(toks[0], "-") {

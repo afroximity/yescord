@@ -3,6 +3,7 @@ package tray
 // Menu and message texts. Turkish is the default language.
 type texts struct {
 	Enabled, Restart                     string
+	SettingFailed                        string
 	Preset, Auto, AutoBusy, Methods      string
 	Custom, DNS, Off                     string
 	Scope, ScopeAll, ScopeList, EditList string
@@ -16,9 +17,9 @@ type texts struct {
 
 var langs = map[string]texts{
 	"tr": {
-		Enabled: "Etkin", Restart: "Yeniden başlat",
-		Preset: "Ön ayar", Auto: "Otomatik (en iyisini bul)", AutoBusy: "Otomatik: deneniyor…", Methods: "Yöntemler",
-		Custom: "Özel", DNS: "DNS", Off: "Kapalı",
+		SettingFailed: "Ayar değiştirilemedi.", Enabled: "DPI bypass", Restart: "Yeniden başlat",
+		Preset: "Hazır profil", Auto: "Otomatik (en iyisini bul)", AutoBusy: "Otomatik: deneniyor…", Methods: "Elle yöntem",
+		Custom: "Özel", DNS: "Şifreli DNS", Off: "Kapalı (önceki DNS ayarları)",
 		Scope: "Kapsam", ScopeAll: "Tüm siteler", ScopeList: "Yalnızca liste", EditList: "Listeyi düzenle…",
 		CheckUpdate: "Güncellemeleri denetle", InstallUpdate: "%s sürümünü kur", Updating: "Güncelleniyor…",
 		AutoUpdate: "Otomatik güncelle", About: "Hakkında", Exit: "Çıkış",
@@ -31,9 +32,9 @@ var langs = map[string]texts{
 		UpdateFailed:      "Güncelleme kurulamadı.",
 	},
 	"en": {
-		Enabled: "Enabled", Restart: "Restart",
-		Preset: "Preset", Auto: "Auto (find the best)", AutoBusy: "Auto: testing…", Methods: "Methods",
-		Custom: "Custom", DNS: "DNS", Off: "Off",
+		SettingFailed: "Could not change the setting.", Enabled: "DPI bypass", Restart: "Restart",
+		Preset: "Starting profile", Auto: "Auto (find the best)", AutoBusy: "Auto: testing…", Methods: "Manual method",
+		Custom: "Custom", DNS: "Encrypted DNS", Off: "Off (previous DNS settings)",
 		Scope: "Scope", ScopeAll: "All sites", ScopeList: "List only", EditList: "Edit list…",
 		CheckUpdate: "Check for updates", InstallUpdate: "Install %s", Updating: "Updating…",
 		AutoUpdate: "Update automatically", About: "About", Exit: "Exit",
@@ -49,5 +50,5 @@ var langs = map[string]texts{
 
 const (
 	langMenuTitle = "Dil / Language"
-	aboutText     = "%s %s\n\nfrom afroximity, with love <3\n\nGoodbyeDPI 0.2.3rc3 (ValdikSS) · WinDivert 2.2.2 (basil00)"
+	aboutText     = "%s %s\n\nfrom afroximity, with love <3\n\nGoodbyeDPI 0.2.3rc3 (ValdikSS) · WinDivert 2.2.2 (basil00) · dnscrypt-proxy 2.1.21 (DNSCrypt)"
 )
