@@ -156,7 +156,21 @@ func Stop() error {
 		return errors.New("service did not stop")
 	}
 	engine.StopDriver()
-	return (&dnsproxy.Manager{DataDir: DataDir()}).Recover()
+	// DNS state never blocks an upgrade; the new service recovers again.
+	if err := (&dnsproxy.Manager{DataDir: DataDir()}).Recover(); err != nil {
+		setupLog("stop: " + err.Error())
+	}
+	return nil
+}
+
+// setupLog leaves a trace next to the service log for steps that must not fail.
+func setupLog(msg string) {
+	f, err := os.OpenFile(filepath.Join(DataDir(), brand.Slug()+".log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s setup %s\n", time.Now().Format("2006/01/02 15:04:05"), msg)
 }
 
 // Uninstall stops and deletes the service. purge also removes the data dir.
@@ -168,13 +182,13 @@ func Uninstall(purge bool) error {
 	defer m.Disconnect()
 	if s, e := m.OpenService(brand.Service()); e == nil {
 		if !engine.WaitStopped(s, 65*time.Second) {
-			s.Close()
-			return errors.New("service did not stop; DNS not removed")
+			setupLog("uninstall: service did not stop in time")
 		}
 		s.Close()
 	}
-	if err := (&dnsproxy.Manager{DataDir: DataDir()}).Recover(); err != nil {
-		return err
+	// Removal always completes. DNS is put back as far as possible first.
+	if err := (&dnsproxy.Manager{DataDir: DataDir()}).Purge(); err != nil {
+		setupLog("uninstall: " + err.Error())
 	}
 	engine.StopAndDelete(m, brand.Service(), 5*time.Second)
 	engine.StopDriver()

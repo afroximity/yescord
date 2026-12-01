@@ -54,6 +54,10 @@ func (m *Manager) adapters(action string) error {
 	return err
 }
 func (m *Manager) Recover() error { m.mu.Lock(); defer m.mu.Unlock(); return m.adapters("restore") }
+
+// Purge is Recover for uninstall: it also clears adapters left on the local
+// resolver when no journal exists.
+func (m *Manager) Purge() error { m.mu.Lock(); defer m.mu.Unlock(); return m.adapters("purge") }
 func (m *Manager) Running() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()

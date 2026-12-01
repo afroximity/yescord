@@ -38,8 +38,8 @@ func (handler) Execute(_ []string, r <-chan svc.ChangeRequest, s chan<- svc.Stat
 
 	dns := &dnsproxy.Manager{Dir: filepath.Join(InstallDir(), "dnscrypt"), DataDir: data}
 	if err := dns.Recover(); err != nil {
+		// Never a reason to stay down: the tray must remain usable.
 		logger.Printf("DNS recovery: %v", err)
-		return true, 1
 	}
 	c := core.New(core.Options{
 		DNS:        dns,

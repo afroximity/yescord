@@ -7,7 +7,7 @@ import (
 )
 
 // Version is the application version, "major.minor.patch".
-var Version = "3.1.2"
+var Version = "3.1.3"
 
 // Compare returns -1, 0 or 1 when a is older than, equal to or newer than b.
 // Non-numeric parts count as 0, so a malformed version never wins.
